@@ -11,28 +11,23 @@
 | Link codes | Convex | Expire after 30 days; unused codes are deleted 30 days later |
 | Rate limit counters | Convex | Deleted daily once their window ends |
 | Two-factor approvals for a session | Convex | Deleted after 30 days, so staff enter a code again |
+| Email codes for sign-up and password reset, stored hashed | Convex | Expire after 15 minutes; deleted a day later |
 
-Passwords are stored only as hashes. Invitation and reset emails go through Resend, which receives the recipient's name, email and a temporary password, but no patient data.
+Passwords are stored only as hashes. Invitation, verification and reset emails go through Resend, which receives the recipient's name, email and a temporary password or 6-digit code, but no patient data.
 
 A daily job (`convex/crons.ts`) deletes expired records.
 
 ## Deleting a Patient
 
-```sh
-bunx convex run Patients:removePatient '{"userID": "…"}' --prod
-```
-
-This deletes the account, its sign-in details, and every session, calibration and milestone, and clears the link code that pointed to it. Access log entries stay, since they hold only IDs.
+An admin opens Patients in the admin portal, chooses Delete Patient and types the patient's name to confirm. This deletes the account, its sign-in details, and every session, calibration and milestone, and clears the link code that pointed to it. The deletion is itself logged. Access log entries stay, since they hold only IDs.
 
 The patient's computer keeps its own copy in `hara.sqlite` in the console's app data folder until the console is uninstalled or that file is deleted. Signing out does not remove it.
 
 ## Reading the Access Log
 
-```sh
-bunx convex data accessLogs --prod
-```
+Admins read the latest 200 entries under Access Log in the admin portal, or every entry with `bunx convex data accessLogs --prod`.
 
-Each entry records the staff member, the action (`viewPatient`, `updateTargets`, `createCode`, `revokeCode`, `addClinician`, `resetClinician`), the patient or staff member affected, and the time.
+Each entry records the staff member, the action (`viewPatient`, `updateTargets`, `createCode`, `revokeCode`, `addClinician`, `resetClinician`, `deletePatient`), the patient or staff member affected, and the time.
 
 ## End of Study
 

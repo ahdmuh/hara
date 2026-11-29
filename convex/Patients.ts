@@ -70,32 +70,40 @@ export const createPatient = internalMutation({
     },
 });
 
+export async function deletePatientData(ctx: MutationCtx, userID: Id<"users">): Promise<void>
+{
+    const patient = await ctx.db.query("patients").withIndex("by_userID", query => query.eq("userID", userID)).unique();
+    if (patient)
+    {
+        const owned = await Promise.all([
+            ctx.db.query("sessions").withIndex("by_patientID_startedAt", query => query.eq("patientID", patient._id)).collect(),
+            ctx.db.query("calibrations").withIndex("by_patientID_takenAt", query => query.eq("patientID", patient._id)).collect(),
+            ctx.db.query("milestones").withIndex("by_patientID_achievedAt", query => query.eq("patientID", patient._id)).collect(),
+        ]);
+        await Promise.all(owned.flat().map(document => ctx.db.delete(document._id)));
+        if (patient.clinicianID)
+        {
+            const clinicianID = patient.clinicianID;
+            const used = await ctx.db.query("linkCodes").withIndex("by_clinicianID_status", query => query.eq("clinicianID", clinicianID).eq("status", "used")).collect();
+            await Promise.all(used.filter(code => code.usedBy === patient._id).map(code => ctx.db.patch(code._id, { usedBy: undefined })));
+        }
+        await ctx.db.delete(patient._id);
+    }
+    const sessions = await ctx.runQuery(components.auth.public.listSessions, { userId: userID });
+    await ctx.runMutation(components.auth.public.revokeSessions, { sessionIds: sessions.map(session => session.sessionId) });
+    await ctx.runMutation(components.authUsername.public.deleteUsername, { userId: userID });
+    const email = (await ctx.db.get(userID))?.email;
+    const codes = email ? await ctx.db.query("emailCodes").withIndex("by_email_purpose", query => query.eq("email", email)).collect() : [];
+    await Promise.all(codes.map(code => ctx.db.delete(code._id)));
+    await ctx.db.delete(userID);
+}
+
 export const removePatient = internalMutation({
     args: { userID: v.id("users") },
     returns: v.null(),
     handler: async (ctx, { userID }) =>
     {
-        const patient = await ctx.db.query("patients").withIndex("by_userID", query => query.eq("userID", userID)).unique();
-        if (patient)
-        {
-            const owned = await Promise.all([
-                ctx.db.query("sessions").withIndex("by_patientID_startedAt", query => query.eq("patientID", patient._id)).collect(),
-                ctx.db.query("calibrations").withIndex("by_patientID_takenAt", query => query.eq("patientID", patient._id)).collect(),
-                ctx.db.query("milestones").withIndex("by_patientID_achievedAt", query => query.eq("patientID", patient._id)).collect(),
-            ]);
-            await Promise.all(owned.flat().map(document => ctx.db.delete(document._id)));
-            if (patient.clinicianID)
-            {
-                const clinicianID = patient.clinicianID;
-                const used = await ctx.db.query("linkCodes").withIndex("by_clinicianID_status", query => query.eq("clinicianID", clinicianID).eq("status", "used")).collect();
-                await Promise.all(used.filter(code => code.usedBy === patient._id).map(code => ctx.db.patch(code._id, { usedBy: undefined })));
-            }
-            await ctx.db.delete(patient._id);
-        }
-        const sessions = await ctx.runQuery(components.auth.public.listSessions, { userId: userID });
-        await ctx.runMutation(components.auth.public.revokeSessions, { sessionIds: sessions.map(session => session.sessionId) });
-        await ctx.runMutation(components.authUsername.public.deleteUsername, { userId: userID });
-        await ctx.db.delete(userID);
+        await deletePatientData(ctx, userID);
         return null;
     },
 });

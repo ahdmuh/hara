@@ -14,6 +14,7 @@ const modules = {
     "../../convex/_generated/server.js": () => import("../../convex/_generated/server.js"),
     "../../convex/Clinician.ts": () => import("../../convex/Clinician"),
     "../../convex/Admin.ts": () => import("../../convex/Admin"),
+    "../../convex/Patients.ts": () => import("../../convex/Patients"),
 };
 
 type Role = "clinician" | "maintainer" | "patient";
@@ -139,5 +140,31 @@ describe("admin data", () =>
 
         expect(await as(admin).query(api.Admin.clinicians, {})).toHaveLength(1);
         expect(await as(clinician).query(api.Admin.clinicians, {})).toBeNull();
+    });
+
+    test("only an admin can list patients and read the access log", async () =>
+    {
+        const admin = await user("maintainer");
+        const clinician = await user("clinician");
+        await patientOf(clinician);
+        await as(clinician).mutation(api.Clinician.viewPatient, { patientID: await patientOf(clinician) });
+
+        expect(await as(admin).query(api.Admin.patients, {})).toHaveLength(2);
+        expect((await as(admin).query(api.Admin.accessLog, {}))?.map(entry => [entry.action, entry.actor, entry.patient])).toEqual([["viewPatient", "clinician", "Patient"]]);
+        expect(await as(clinician).query(api.Admin.patients, {})).toBeNull();
+        expect(await as(clinician).query(api.Admin.accessLog, {})).toBeNull();
+    });
+
+    test("deleting a patient needs their exact name and an admin", async () =>
+    {
+        const admin = await user("maintainer");
+        const clinician = await user("clinician");
+        const patientID = await patientOf(clinician);
+        const userID = await world.run(async context => (await context.db.get(patientID as never) as { userID: string }).userID);
+
+        expect(await as(clinician).mutation(api.Admin.deletePatient, { userID: userID as never, confirmation: "Patient" })).toEqual({ status: "error", error: "FORBIDDEN" });
+        expect(await as(admin).mutation(api.Admin.deletePatient, { userID: userID as never, confirmation: "Someone Else" })).toEqual({ status: "error", error: "MISMATCH" });
+        expect(await world.run(async context => await context.db.get(patientID as never))).not.toBeNull();
+        expect(await as(admin).query(api.Admin.accessLog, {})).toEqual([]);
     });
 });

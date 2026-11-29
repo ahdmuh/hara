@@ -32,6 +32,7 @@ export const auditAction = v.union(
     v.literal("revokeCode"),
     v.literal("addClinician"),
     v.literal("resetClinician"),
+    v.literal("deletePatient"),
 );
 
 export const codePurpose = v.union(v.literal("signUp"), v.literal("reset"));
@@ -118,7 +119,8 @@ export default defineSchema({
         at: v.number(),
     })
         .index("by_patientID_at", ["patientID", "at"])
-        .index("by_actorID_at", ["actorID", "at"]),
+        .index("by_actorID_at", ["actorID", "at"])
+        .index("by_at", ["at"]),
 
     emailCodes: defineTable({
         email: v.string(),
