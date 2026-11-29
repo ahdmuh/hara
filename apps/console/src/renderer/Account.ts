@@ -33,7 +33,40 @@ const MESSAGES: Record<string, string> = {
     RATE_LIMITED: "Too Many Attempts. Try Again Later",
     EMAIL_TAKEN: "An Account With That Email Already Exists",
     INVALID_EMAIL: "Enter a Valid Email",
+    INVALID_EMAIL_CODE: "That Code Isn't Right or Has Expired",
+    EMAIL_FAILED: "We Couldn't Send the Email. Try Again",
+    EMAIL_NOT_VERIFIED: "Verify Your Email First",
+    WEAK_PASSWORD: "Choose a Longer Password",
 };
+
+type CodeResult = { status: "complete" } | { status: "error"; error: string };
+
+async function outcome(call: Promise<CodeResult>): Promise<string | null>
+{
+    try
+    {
+        const result = await call;
+        return result.status === "complete" ? null : MESSAGES[result.error] ?? "Something Went Wrong. Try Again";
+    }
+    catch (error)
+    {
+        return problem(error);
+    }
+}
+
+export function useEmailCodes()
+{
+    const start = useAction(api.EmailCodes.startSignUp);
+    const verify = useAction(api.EmailCodes.verifySignUp);
+    const request = useAction(api.EmailCodes.requestReset);
+    const reset = useAction(api.EmailCodes.resetPassword);
+    return {
+        sendSignUpCode: useCallback(async (name: string, email: string) => await outcome(start({ name, email })), [start]),
+        verifySignUpCode: useCallback(async (email: string, code: string) => await outcome(verify({ email, code })), [verify]),
+        sendResetCode: useCallback(async (email: string) => await outcome(request({ email })), [request]),
+        resetPassword: useCallback(async (email: string, code: string, password: string) => await outcome(reset({ email, code, password })), [reset]),
+    };
+}
 
 export function storedAccount(): IAccount | null
 {

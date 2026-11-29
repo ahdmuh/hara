@@ -10,6 +10,9 @@ export const POLICIES = {
     registerOverall: { maximum: 100, window: HOUR },
     linkPerPatient: { maximum: 8, window: HOUR },
     twoFactorPerUser: { maximum: 5, window: 15 * MINUTE },
+    emailCodePerEmail: { maximum: 3, window: 15 * MINUTE },
+    emailCodePerAddress: { maximum: 10, window: HOUR },
+    emailCodeOverall: { maximum: 80, window: DAY },
 } as const;
 
 export type Policy = keyof typeof POLICIES;
