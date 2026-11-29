@@ -103,8 +103,8 @@
 .rules
 {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px 12px;
+    grid-template-columns: 1fr;
+    gap: 8px;
     margin: -6px 0 2px;
     padding: 0;
     list-style: none;
@@ -143,6 +143,17 @@
 .met
 {
     color: var(--ink) !important;
+}
+
+.failed
+{
+    color: var(--danger-deep) !important;
+}
+
+.failed .tick
+{
+    background: var(--danger);
+    color: var(--white);
 }
 
 .met .tick

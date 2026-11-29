@@ -29,6 +29,7 @@ const MESSAGES: Record<string, string> = {
     INVALID_NAME: "Check Your Name and Try Again",
     INVALID_BIRTHDAY: "Check Your Birthday and Try Again",
     INVALID_PASSWORD: "Choose a Different Password",
+    BREACHED_PASSWORD: "That Password Has Leaked Before. Choose Another",
     RATE_LIMITED: "Too Many Attempts. Try Again Later",
     EMAIL_TAKEN: "An Account With That Email Already Exists",
     INVALID_EMAIL: "Enter a Valid Email",

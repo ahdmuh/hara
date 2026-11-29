@@ -7,7 +7,9 @@ export interface IPasswordRule
 
 export const MINIMUM_LENGTH = 12;
 
-const COMMON = ["password", "123456", "qwerty", "letmein", "welcome", "hara", "projecthara", "admin", "iloveyou", "monkey", "dragon"];
+export const LEAKED_LABEL = "Not a known leaked password";
+
+const RANGE_URL = "https://api.pwnedpasswords.com/range/";
 
 export const PASSWORD_RULES: IPasswordRule[] = [
     {
@@ -16,28 +18,12 @@ export const PASSWORD_RULES: IPasswordRule[] = [
         passes: password => password.length >= MINIMUM_LENGTH,
     },
     {
-        id: "case",
-        label: "Upper and lowercase letters",
-        passes: password => /[a-z]/.test(password) && /[A-Z]/.test(password),
-    },
-    {
-        id: "number",
-        label: "At least one number",
-        passes: password => /\d/.test(password),
-    },
-    {
-        id: "symbol",
-        label: "At least one symbol",
-        passes: password => /[^A-Za-z0-9\s]/.test(password),
-    },
-    {
         id: "personal",
-        label: "No email or common words",
+        label: "Doesn't include your email",
         passes: (password, email) =>
         {
-            const lower = password.toLowerCase();
             const name = email.split("@")[0]?.toLowerCase() ?? "";
-            return (name.length < 3 || !lower.includes(name)) && !COMMON.some(word => lower.includes(word));
+            return name.length < 3 || !password.toLowerCase().includes(name);
         },
     },
 ];
@@ -45,4 +31,25 @@ export const PASSWORD_RULES: IPasswordRule[] = [
 export function failedRules(password: string, email: string): IPasswordRule[]
 {
     return PASSWORD_RULES.filter(rule => !rule.passes(password, email));
+}
+
+export async function timesLeaked(password: string): Promise<number | null>
+{
+    try
+    {
+        const digest = new Uint8Array(await crypto.subtle.digest("SHA-1", new TextEncoder().encode(password)));
+        const hash = Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("").toUpperCase();
+        const response = await fetch(`${RANGE_URL}${hash.slice(0, 5)}`, { headers: { "Add-Padding": "true" } });
+        if (!response.ok)
+        {
+            return null;
+        }
+        const suffix = hash.slice(5);
+        const match = (await response.text()).split("\n").map(line => line.trim().split(":")).find(([candidate]) => candidate === suffix);
+        return match ? Number(match[1]) : 0;
+    }
+    catch
+    {
+        return null;
+    }
 }

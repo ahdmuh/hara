@@ -1,5 +1,5 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
-import { filterName, isEmail, nameError, normalizeEmail, normalizeLinkCode } from "@hara/accounts";
+import { filterName, isEmail, nameError, normalizeEmail, normalizeLinkCode, timesLeaked } from "@hara/accounts";
 import { ConvexError, v } from "convex/values";
 import { components, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -119,6 +119,10 @@ export const register = action({
         if (args.password.length < MINIMUM_PASSWORD || args.password.length > MAXIMUM_PASSWORD)
         {
             throw new ConvexError("INVALID_PASSWORD");
+        }
+        if (((await timesLeaked(args.password)) ?? 0) > 0)
+        {
+            throw new ConvexError("BREACHED_PASSWORD");
         }
         const address = await callerAddress(ctx);
         const nearby = address && !allowlisted(address)
