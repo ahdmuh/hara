@@ -10,7 +10,7 @@ bun run dev
 
 Run `bunx convex dev` once to sign in to Convex and write `.env.local`.
 
-Both deployments run in Convex's Canada (Central) region so participant data stays in Canada. Development uses `dev/canada`; select it with `bunx convex deployment select dev/canada`. Production is the `canada` deployment, deployed with a deploy key for it: `CONVEX_DEPLOY_KEY=… bunx convex deploy`.
+Both deployments, `production` and `dev/development`, run in Convex's Canada (Central) region so participant data stays in Canada. Deploy production with `bunx convex deploy`.
 
 Create the first admin with `bunx convex run Accounts:bootstrapAdmin '{"name": "…", "email": "…"}'`. It emails a temporary password.
 
