@@ -26,6 +26,15 @@ export const milestoneKind = v.union(
     v.literal("speed"),
 );
 
+export const auditAction = v.union(
+    v.literal("viewPatient"),
+    v.literal("updateTargets"),
+    v.literal("createCode"),
+    v.literal("revokeCode"),
+    v.literal("addClinician"),
+    v.literal("resetClinician"),
+);
+
 export const targets = v.object({ rangeOfMotion: v.number(), strength: v.number(), speed: v.number() });
 
 export const summary = v.object({
@@ -98,6 +107,16 @@ export default defineSchema({
         count: v.number(),
     })
         .index("by_key", ["key"]),
+
+    accessLogs: defineTable({
+        actorID: v.id("users"),
+        action: auditAction,
+        patientID: v.optional(v.id("patients")),
+        subjectID: v.optional(v.id("users")),
+        at: v.number(),
+    })
+        .index("by_patientID_at", ["patientID", "at"])
+        .index("by_actorID_at", ["actorID", "at"]),
 
     twoFactor: defineTable({
         userID: v.id("users"),

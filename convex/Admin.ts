@@ -61,6 +61,7 @@ export const addClinician = action({
             return { status: "error" as const, error: "EMAIL_TAKEN" as const };
         }
         const password = await issueTemporaryPassword(ctx, userID);
+        await ctx.runMutation(internal.Audit.log, { actorID: admin._id, action: "addClinician", subjectID: userID });
         const sent = await sendEmail(email, invitation(name, email, password));
         return sent ? { status: "complete" as const } : { status: "error" as const, error: "EMAIL_FAILED" as const };
     },
@@ -81,6 +82,7 @@ export const resetClinician = action({
             return { status: "error" as const, error: "NOT_FOUND" as const };
         }
         const password = await issueTemporaryPassword(ctx, userID);
+        await ctx.runMutation(internal.Audit.log, { actorID: admin._id, action: "resetClinician", subjectID: userID });
         const email = clinician.lastActiveAt === undefined
             ? invitation(clinician.name, clinician.email, password)
             : passwordReset(clinician.name, clinician.email, password);

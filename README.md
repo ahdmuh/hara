@@ -27,4 +27,4 @@ The intent is to provide:
 
 ## Development
 
-See [DEVELOPMENT.md](docs/DEVELOPMENT.md).
+See [DEVELOPMENT.md](docs/DEVELOPMENT.md). How data is kept and deleted is in [PRIVACY.md](docs/PRIVACY.md).

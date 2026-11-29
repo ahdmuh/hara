@@ -87,6 +87,8 @@ export default function PatientDetail({ id }: { id: string })
     const [targetsOpen, setTargetsOpen] = useState(false);
     const toast = useToast();
     const redirected = useRef(false);
+    const viewPatient = useMutation(api.Clinician.viewPatient);
+    const viewed = useRef<string | null>(null);
 
     useEffect(() =>
     {
@@ -97,6 +99,15 @@ export default function PatientDetail({ id }: { id: string })
             navigate("/patients", { replace: true });
         }
     }, [patient, toast]);
+
+    useEffect(() =>
+    {
+        if (patient && viewed.current !== id)
+        {
+            viewed.current = id;
+            void viewPatient({ patientID: id }).catch(() => undefined);
+        }
+    }, [patient, id, viewPatient]);
 
     function toggleFinger(index: number): void
     {

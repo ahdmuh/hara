@@ -11,16 +11,19 @@
 import type * as Access from "../Access.js";
 import type * as Accounts from "../Accounts.js";
 import type * as Admin from "../Admin.js";
+import type * as Audit from "../Audit.js";
 import type * as Clinician from "../Clinician.js";
 import type * as Mail from "../Mail.js";
 import type * as Patients from "../Patients.js";
 import type * as RateLimits from "../RateLimits.js";
+import type * as Retention from "../Retention.js";
 import type * as Seed from "../Seed.js";
 import type * as Summary from "../Summary.js";
 import type * as Sync from "../Sync.js";
 import type * as Totp from "../Totp.js";
 import type * as TwoFactor from "../TwoFactor.js";
 import type * as auth from "../auth.js";
+import type * as crons from "../crons.js";
 
 import type {
   ApiFromModules,
@@ -32,16 +35,19 @@ declare const fullApi: ApiFromModules<{
   Access: typeof Access;
   Accounts: typeof Accounts;
   Admin: typeof Admin;
+  Audit: typeof Audit;
   Clinician: typeof Clinician;
   Mail: typeof Mail;
   Patients: typeof Patients;
   RateLimits: typeof RateLimits;
+  Retention: typeof Retention;
   Seed: typeof Seed;
   Summary: typeof Summary;
   Sync: typeof Sync;
   Totp: typeof Totp;
   TwoFactor: typeof TwoFactor;
   auth: typeof auth;
+  crons: typeof crons;
 }>;
 
 /**
