@@ -78,6 +78,18 @@ describe("session sync", () =>
         expect((await counts()).sessions).toEqual([100]);
     });
 
+    test("the patient summary counts each session once and keeps trends in play order", async () =>
+    {
+        const me = world.withIdentity({ subject: await patient() });
+        const session = (localID: string, startedAt: number, fingers: number[]) => ({ localID, game: "speed" as const, startedAt, endedAt: startedAt + 1, score: 1, fingers });
+
+        await me.mutation(api.Sync.upload, { sessions: [session("late", 30, [6, 6, 6, 6, 6])], calibrations: [], milestones: [] });
+        await me.mutation(api.Sync.upload, { sessions: [session("early", 10, [2, 2, 2, 2, 2]), session("late", 30, [6, 6, 6, 6, 6])], calibrations: [], milestones: [] });
+
+        const summary = await world.run(async context => (await context.db.query("patients").first())?.summary);
+        expect(summary).toEqual({ sessionCount: 2, lastSessionAt: 30, trends: { rangeOfMotion: [], strength: [], speed: [2, 6] } });
+    });
+
     test("only signed-in patients can upload", async () =>
     {
         const clinician = await world.run(async context => await context.db.insert("users", { name: "Clinician", email: "c@clinic.example", role: "clinician", passwordChangeRequired: false }));

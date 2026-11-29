@@ -7,9 +7,8 @@ import { targets as targetsValidator } from "./schema";
 
 const DAY = 86_400_000;
 const PIN_DAYS = 30;
-const TREND_LENGTH = 12;
 const DEFAULT_TARGETS = { rangeOfMotion: 70, strength: 60, speed: 80 };
-const GAMES = ["rangeOfMotion", "strength", "speed"] as const;
+const EMPTY_TRENDS = { rangeOfMotion: [], strength: [], speed: [] };
 
 function age(birthday: string): number | null
 {
@@ -20,11 +19,6 @@ function age(birthday: string): number | null
 function rangePercent(open: number, fist: number): number
 {
     return Math.round(Math.min(100, (Math.abs(fist - open) / 1023) * 100));
-}
-
-function average(values: number[] | undefined): number
-{
-    return values && values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
 }
 
 async function ownedPatient(ctx: QueryCtx, clinicianID: Id<"users">, patientID: Id<"patients">): Promise<Doc<"patients">>
@@ -50,19 +44,14 @@ export const patients = query({
         return await Promise.all(linked.map(async (patient) =>
         {
             const user = await ctx.db.get(patient.userID);
-            const sessions = await ctx.db.query("sessions").withIndex("by_patientID_startedAt", query => query.eq("patientID", patient._id)).order("desc").collect();
             const milestone = await ctx.db.query("milestones").withIndex("by_patientID_achievedAt", query => query.eq("patientID", patient._id)).order("desc").first();
-            const trends = Object.fromEntries(GAMES.map(game => [
-                game,
-                sessions.filter(session => session.game === game).slice(0, TREND_LENGTH).reverse().map(session => average(session.fingers)),
-            ])) as Record<(typeof GAMES)[number], number[]>;
             return {
                 id: patient._id,
                 name: user?.name ?? "Unknown",
                 age: age(patient.birthday),
-                lastSession: sessions[0]?.startedAt,
-                sessionCount: sessions.length,
-                trends,
+                lastSession: patient.summary?.lastSessionAt,
+                sessionCount: patient.summary?.sessionCount ?? 0,
+                trends: patient.summary?.trends ?? EMPTY_TRENDS,
                 milestone: milestone ? { kind: milestone.kind, achievedAt: milestone.achievedAt } : null,
             };
         }));
@@ -96,7 +85,7 @@ export const patient = query({
             id: record._id,
             name: user?.name ?? "Unknown",
             age: age(record.birthday),
-            linkedAt: record._creationTime,
+            linkedAt: record.linkedAt ?? record._creationTime,
             targets: record.targets ?? DEFAULT_TARGETS,
             sessions: sessions.map(session => ({
                 id: session._id,
@@ -140,7 +129,7 @@ export const pins = query({
         {
             return null;
         }
-        const pending = await ctx.db.query("linkPins").withIndex("by_clinicianID_status", query => query.eq("clinicianID", clinician._id).eq("status", "pending")).collect();
+        const pending = await ctx.db.query("linkCodes").withIndex("by_clinicianID_status", query => query.eq("clinicianID", clinician._id).eq("status", "pending")).collect();
         const now = Date.now();
         return pending
             .filter(pin => pin.expiresAt > now)
@@ -154,7 +143,7 @@ export const createPin = mutation({
     handler: async (ctx) =>
     {
         const clinician = await requireRole(ctx, "clinician");
-        const open = await ctx.db.query("linkPins").withIndex("by_clinicianID_status", query => query.eq("clinicianID", clinician._id).eq("status", "pending")).collect();
+        const open = await ctx.db.query("linkCodes").withIndex("by_clinicianID_status", query => query.eq("clinicianID", clinician._id).eq("status", "pending")).collect();
         if (open.length >= 50)
         {
             throw new ConvexError("TOO_MANY_PINS");
@@ -162,11 +151,11 @@ export const createPin = mutation({
         for (let attempt = 0; attempt < 20; attempt++)
         {
             const code = generateLinkCode();
-            const taken = await ctx.db.query("linkPins").withIndex("by_code_status", query => query.eq("code", code).eq("status", "pending")).first();
+            const taken = await ctx.db.query("linkCodes").withIndex("by_code_status", query => query.eq("code", code).eq("status", "pending")).first();
             if (!taken)
             {
                 const expiresAt = Date.now() + PIN_DAYS * DAY;
-                await ctx.db.insert("linkPins", { clinicianID: clinician._id, code, expiresAt, status: "pending" });
+                await ctx.db.insert("linkCodes", { clinicianID: clinician._id, code, expiresAt, status: "pending" });
                 return { code, expiresAt };
             }
         }
@@ -180,7 +169,7 @@ export const revokePin = mutation({
     {
         const clinician = await requireRole(ctx, "clinician");
         const code = normalizeLinkCode(args.code) ?? args.code;
-        const pin = await ctx.db.query("linkPins").withIndex("by_code_status", query => query.eq("code", code).eq("status", "pending")).first();
+        const pin = await ctx.db.query("linkCodes").withIndex("by_code_status", query => query.eq("code", code).eq("status", "pending")).first();
         if (!pin || pin.clinicianID !== clinician._id)
         {
             throw new ConvexError("NOT_FOUND");
