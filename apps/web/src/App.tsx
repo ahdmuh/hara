@@ -11,7 +11,7 @@ const PortalApp = lazy(() => import("./portal/PortalApp"));
 
 type Screen = "landing" | "login" | "portal" | "admin";
 
-const SITE_TITLE = "HARA · Hand Rehabilitation Through Play";
+const SITE_TITLE = "HARA (Hand Assistive Rehabilitation Apparatus)";
 
 function screenFor(path: string): Screen
 {
