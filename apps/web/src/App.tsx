@@ -11,6 +11,8 @@ const PortalApp = lazy(() => import("./portal/PortalApp"));
 
 type Screen = "landing" | "login" | "portal" | "admin";
 
+const SITE_TITLE = "HARA · Hand Rehabilitation Through Play";
+
 function screenFor(path: string): Screen
 {
     if (path === "/login")
@@ -35,6 +37,11 @@ export default function App()
     const portalRoot = correction.kind !== "stay";
     const target = correction.kind === "stay" ? "" : `${correction.kind}:${correction.path}`;
     const screen = screenFor(path);
+
+    useEffect(() =>
+    {
+        document.title = screen === "landing" ? SITE_TITLE : "HARA Portal";
+    }, [screen]);
 
     useEffect(() =>
     {
