@@ -4,7 +4,7 @@ import { Link, navigate, scrollToTop } from "../Router";
 import Button from "../ui/Button";
 import { EASE } from "../ui/Motion";
 import Wordmark from "../ui/Wordmark";
-import { homeFor, useAccount, type IAccount, type Role } from "./Auth";
+import { homeFor, isReady, useAccount, type IAccount, type Role } from "./Auth";
 import styles from "./Shell.module.css";
 import UserMenu from "./UserMenu";
 
@@ -20,7 +20,7 @@ interface IShellProps
 export default function Shell({ role, home, page, action, children }: IShellProps)
 {
     const { loading, account } = useAccount();
-    const allowed = account?.role === role && !account.passwordChangeRequired;
+    const allowed = account?.role === role && isReady(account);
 
     useEffect(() =>
     {

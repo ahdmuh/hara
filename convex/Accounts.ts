@@ -4,9 +4,10 @@ import { ConvexError, v } from "convex/values";
 import { components, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalAction, internalMutation, internalQuery, mutation, query, type ActionCtx } from "./_generated/server";
-import { currentUser, temporaryPassword } from "./Access";
+import { currentUser, sessionVerified, temporaryPassword } from "./Access";
 import { sendEmail } from "./Mail";
 import { role } from "./schema";
+import { clearTwoFactor } from "./TwoFactor";
 
 const method = v.object({ name: v.string(), profile: v.any() });
 
@@ -38,7 +39,9 @@ export const me = query({
         {
             return null;
         }
-        return { name: user.name, email: user.email ?? "", role: user.role, passwordChangeRequired: user.passwordChangeRequired };
+        const enrolled = (await ctx.db.query("twoFactor").withIndex("by_userID", query => query.eq("userID", user._id)).unique())?.enabledAt !== undefined;
+        const twoFactor = await sessionVerified(ctx, user) ? "done" as const : enrolled ? "verify" as const : "enroll" as const;
+        return { name: user.name, email: user.email ?? "", role: user.role, passwordChangeRequired: user.passwordChangeRequired, twoFactor };
     },
 });
 
@@ -47,7 +50,7 @@ export const changePassword = mutation({
     handler: async (ctx, { currentPassword, newPassword }) =>
     {
         const user = await currentUser(ctx);
-        if (!user)
+        if (!user || (!user.passwordChangeRequired && !(await sessionVerified(ctx, user))))
         {
             return { status: "error" as const, error: "NOT_SIGNED_IN" as const };
         }
@@ -105,6 +108,7 @@ export const requirePasswordChange = internalMutation({
     handler: async (ctx, { userID }) =>
     {
         await ctx.db.patch(userID, { passwordChangeRequired: true });
+        await clearTwoFactor(ctx, userID);
         const sessions = await ctx.runQuery(components.auth.public.listSessions, { userId: userID });
         await ctx.runMutation(components.auth.public.revokeSessions, { sessionIds: sessions.map(session => session.sessionId) });
         return null;
