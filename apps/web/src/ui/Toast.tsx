@@ -11,14 +11,14 @@ interface IToast
     id: number;
     tone: Tone;
     title: string;
-    message?: string;
+    message?: ReactNode;
 }
 
 interface IToastApi
 {
     clear: () => void;
-    error: (title: string, message?: string) => void;
-    success: (title: string, message?: string) => void;
+    error: (title: string, message?: ReactNode) => void;
+    success: (title: string, message?: ReactNode) => void;
 }
 
 const TOAST_MILLISECONDS = 5000;
@@ -49,7 +49,7 @@ export function ToastProvider({ children }: { children: ReactNode })
         setToasts(current => current.filter(toast => toast.id !== id));
     }, []);
 
-    const push = useCallback((tone: Tone, title: string, message?: string) =>
+    const push = useCallback((tone: Tone, title: string, message?: ReactNode) =>
     {
         const id = nextID.current++;
         setToasts(current => [...current.filter(toast => toast.title !== title), { id, tone, title, message }].slice(-MAXIMUM_TOASTS));
