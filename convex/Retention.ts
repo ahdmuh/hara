@@ -8,7 +8,7 @@ const EXPIRED_CODE_DAYS = 30;
 
 export const purge = internalMutation({
     args: {},
-    returns: v.object({ rateLimits: v.number(), verifiedSessions: v.number(), linkCodes: v.number() }),
+    returns: v.object({ rateLimits: v.number(), verifiedSessions: v.number(), linkCodes: v.number(), emailCodes: v.number() }),
     handler: async (ctx) =>
     {
         const now = Date.now();
@@ -16,7 +16,8 @@ export const purge = internalMutation({
         const limits = (await ctx.db.query("rateLimits").collect()).filter(limit => now - limit.windowStart >= longestWindow);
         const sessions = (await ctx.db.query("verifiedSessions").collect()).filter(session => now - session.verifiedAt >= VERIFIED_SESSION_DAYS * DAY);
         const codes = (await ctx.db.query("linkCodes").collect()).filter(code => code.status !== "used" && now - code.expiresAt >= EXPIRED_CODE_DAYS * DAY);
-        await Promise.all([...limits, ...sessions, ...codes].map(document => ctx.db.delete(document._id)));
-        return { rateLimits: limits.length, verifiedSessions: sessions.length, linkCodes: codes.length };
+        const emailCodes = (await ctx.db.query("emailCodes").collect()).filter(code => now - code.expiresAt >= DAY);
+        await Promise.all([...limits, ...sessions, ...codes, ...emailCodes].map(document => ctx.db.delete(document._id)));
+        return { rateLimits: limits.length, verifiedSessions: sessions.length, linkCodes: codes.length, emailCodes: emailCodes.length };
     },
 });

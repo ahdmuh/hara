@@ -13,6 +13,7 @@ import type * as Accounts from "../Accounts.js";
 import type * as Admin from "../Admin.js";
 import type * as Audit from "../Audit.js";
 import type * as Clinician from "../Clinician.js";
+import type * as EmailCodes from "../EmailCodes.js";
 import type * as Mail from "../Mail.js";
 import type * as Patients from "../Patients.js";
 import type * as RateLimits from "../RateLimits.js";
@@ -37,6 +38,7 @@ declare const fullApi: ApiFromModules<{
   Admin: typeof Admin;
   Audit: typeof Audit;
   Clinician: typeof Clinician;
+  EmailCodes: typeof EmailCodes;
   Mail: typeof Mail;
   Patients: typeof Patients;
   RateLimits: typeof RateLimits;

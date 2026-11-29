@@ -1,14 +1,13 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
-import { filterName, isEmail, nameError, normalizeEmail, normalizeLinkCode, timesLeaked } from "@hara/accounts";
+import { filterName, isEmail, MAXIMUM_LENGTH, nameError, normalizeEmail, normalizeLinkCode, PATIENT_MINIMUM_LENGTH, timesLeaked } from "@hara/accounts";
 import { ConvexError, v } from "convex/values";
 import { components, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { action, internalMutation, internalQuery, query, type MutationCtx } from "./_generated/server";
 import { userWithRole } from "./Access";
+import { claimSignUp } from "./EmailCodes";
 import { allowlisted, callerAddress, networkOf } from "./RateLimits";
 
-const MINIMUM_PASSWORD = 8;
-const MAXIMUM_PASSWORD = 128;
 const FIRST_YEAR = 1900;
 const DEFAULT_TARGETS = { rangeOfMotion: 70, strength: 60, speed: 80 };
 
@@ -49,6 +48,10 @@ export const createPatient = internalMutation({
         if (existing)
         {
             throw new ConvexError("EMAIL_TAKEN");
+        }
+        if (!(await claimSignUp(ctx, args.email)))
+        {
+            throw new ConvexError("EMAIL_NOT_VERIFIED");
         }
         const userID = await ctx.db.insert("users", { name: args.name, email: args.email, role: "patient", passwordChangeRequired: false });
         await ctx.runMutation(components.auth.public.markUserIdCreated, { userId: userID });
@@ -116,7 +119,7 @@ export const register = action({
         {
             throw new ConvexError("INVALID_BIRTHDAY");
         }
-        if (args.password.length < MINIMUM_PASSWORD || args.password.length > MAXIMUM_PASSWORD)
+        if (args.password.length < PATIENT_MINIMUM_LENGTH || args.password.length > MAXIMUM_LENGTH)
         {
             throw new ConvexError("INVALID_PASSWORD");
         }
@@ -138,7 +141,7 @@ export const register = action({
         const set = await ctx.runMutation(components.authPassword.public._internal_dangerous_setPassword, {
             userId: userID,
             password: args.password,
-            minimumLength: MINIMUM_PASSWORD,
+            minimumLength: PATIENT_MINIMUM_LENGTH,
         });
         if (!set.success)
         {

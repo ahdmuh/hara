@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { invitation, passwordReset } from "./Templates";
+import { emailCode, invitation, passwordReset } from "./Templates";
 
 describe("invitation", () =>
 {
@@ -31,5 +31,18 @@ describe("passwordReset", () =>
         const email = passwordReset("Jordan Lee", "jordan@clinic.example", "Temp-Pass-456");
         expect(email.subject).toBe("Security: Password Reset");
         expect(email.text).toContain("Temp-Pass-456");
+    });
+});
+
+describe("emailCode", () =>
+{
+    test("carries the code and says what it is for", () =>
+    {
+        const signUp = emailCode("Avery", "signUp", "482915");
+        const reset = emailCode("Avery", "reset", "482915");
+        expect(signUp.subject).toBe("Security: Verify Your Email");
+        expect(reset.subject).toBe("Security: Reset Your Password");
+        expect(signUp.text).toContain("482915");
+        expect(reset.html).toContain("482915");
     });
 });

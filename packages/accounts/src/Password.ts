@@ -7,6 +7,10 @@ export interface IPasswordRule
 
 export const MINIMUM_LENGTH = 12;
 
+export const PATIENT_MINIMUM_LENGTH = 8;
+
+export const MAXIMUM_LENGTH = 128;
+
 export const LEAKED_LABEL = "Not a known leaked password";
 
 const RANGE_URL = "https://api.pwnedpasswords.com/range/";

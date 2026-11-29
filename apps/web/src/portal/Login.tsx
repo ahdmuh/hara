@@ -1,5 +1,5 @@
 import { useSignInWithUsernamePassword } from "@convex-dev/auth/methods/username-password/react";
-import { LEAKED_LABEL, MINIMUM_LENGTH, normalizeEmail, PASSWORD_RULES, timesLeaked } from "@hara/accounts";
+import { isEmail, LEAKED_LABEL, MINIMUM_LENGTH, normalizeEmail, PASSWORD_RULES, timesLeaked } from "@hara/accounts";
 import { useAction } from "convex/react";
 import { AnimatePresence, motion } from "motion/react";
 import QRCode from "qrcode";
@@ -19,11 +19,27 @@ import { homeFor, isReady, useAccount, useSignOut } from "./Auth";
 import styles from "./Login.module.css";
 
 type FieldName = "email" | "password" | "current" | "newPassword" | "confirmation" | "code";
-type Stage = "signIn" | "password" | "enroll" | "verify";
+type Stage = "signIn" | "forgot" | "reset" | "password" | "enroll" | "verify";
+type Recovery = "forgot" | "reset" | null;
 
 const EMPTY: Record<FieldName, string> = { email: "", password: "", current: "", newPassword: "", confirmation: "", code: "" };
 
-const SUBMIT: Record<Stage, string> = { signIn: "Sign In", password: "Set Password", enroll: "Turn On Two-Factor", verify: "Verify" };
+const SUBMIT: Record<Stage, string> = {
+    signIn: "Sign In",
+    forgot: "Email Me a Code",
+    reset: "Reset Password",
+    password: "Set Password",
+    enroll: "Turn On Two-Factor",
+    verify: "Verify",
+};
+
+const RESET_ERRORS: Record<string, [string, string, FieldName[]]> = {
+    INVALID_EMAIL_CODE: ["Incorrect Code", "Use the newest code from your email, or request another.", ["code"]],
+    WEAK_PASSWORD: ["Password Too Weak", "Meet every requirement listed below the field.", ["newPassword"]],
+    BREACHED_PASSWORD: ["Password Has Leaked Before", "Choose one that hasn't appeared in a breach.", ["newPassword"]],
+    RATE_LIMITED: ["Too Many Attempts", "Wait 15 minutes, then try again.", []],
+    INVALID_EMAIL: ["Check Your Email", "Enter the email you sign in with.", ["email"]],
+};
 
 const QR_COLORS = { dark: "#16161a", light: "#ffffff" };
 
@@ -33,6 +49,9 @@ export default function Login()
     const { loading, account } = useAccount();
     const { signIn } = useSignInWithUsernamePassword(api.auth);
     const changePassword = useAction(api.Accounts.changePassword);
+    const requestReset = useAction(api.EmailCodes.requestReset);
+    const resetPassword = useAction(api.EmailCodes.resetPassword);
+    const [recovery, setRecovery] = useState<Recovery>(null);
     const [leak, setLeak] = useState<{ password: string; leaked: boolean } | null>(null);
     const beginTwoFactor = useAction(api.TwoFactor.begin);
     const verifyTwoFactor = useAction(api.TwoFactor.verify);
@@ -46,7 +65,7 @@ export default function Login()
     const target: Stage | null = !account ? "signIn" : account.passwordChangeRequired ? "password" : account.twoFactor === "verify" ? "verify" : account.twoFactor === "enroll" ? "enroll" : null;
     const [ready, setReady] = useState(false);
     const [shownStage, setShownStage] = useState<Stage>(target ?? "signIn");
-    const stage = target ?? shownStage;
+    const stage = target === "signIn" && recovery ? recovery : target ?? shownStage;
 
     if (!loading && !ready)
     {
@@ -55,7 +74,7 @@ export default function Login()
     if (stage !== shownStage)
     {
         setShownStage(stage);
-        setValues(EMPTY);
+        setValues(current => ({ ...EMPTY, email: current.email }));
         setInvalid([]);
         setBusy(false);
     }
@@ -201,6 +220,71 @@ export default function Login()
         }
     }
 
+    function resetFailure(error: string): void
+    {
+        const [title, message, fields] = RESET_ERRORS[error] ?? ["Could Not Reset", "Check your connection and try again.", []];
+        fail(title, message, fields);
+    }
+
+    async function submitForgot(): Promise<void>
+    {
+        const email = normalizeEmail(values.email);
+        if (!isEmail(email))
+        {
+            fail("Check Your Email", "Enter the email you sign in with.", ["email"]);
+            return;
+        }
+        try
+        {
+            const result = await requestReset({ email });
+            if (result.status === "complete")
+            {
+                toast.success("Check Your Email", "If an account uses that email, we sent it a code.");
+                setRecovery("reset");
+                return;
+            }
+            resetFailure(result.error);
+        }
+        catch
+        {
+            resetFailure("");
+        }
+    }
+
+    async function submitReset(): Promise<boolean>
+    {
+        const email = normalizeEmail(values.email);
+        const code = values.code.replace(/\s/g, "");
+        if (!/^\d{6}$/.test(code))
+        {
+            fail("Enter Your Code", "Enter all 6 digits from the email.", ["code"]);
+            return false;
+        }
+        if (values.newPassword !== values.confirmation)
+        {
+            fail("Passwords Do Not Match", "Enter the same new password twice.", ["confirmation"]);
+            return false;
+        }
+        try
+        {
+            const result = await resetPassword({ email, code, password: values.newPassword });
+            if (result.status !== "complete")
+            {
+                resetFailure(result.error);
+                return false;
+            }
+            toast.success("Password Changed", "Signing you in.");
+            const signedIn = await signIn({ username: email, password: values.newPassword });
+            setRecovery(null);
+            return signedIn.status === "complete";
+        }
+        catch
+        {
+            resetFailure("");
+            return false;
+        }
+    }
+
     async function submitCode(): Promise<boolean>
     {
         const code = values.code.replace(/\s/g, "");
@@ -252,6 +336,18 @@ export default function Login()
                 setBusy(false);
             }
         }
+        else if (stage === "forgot")
+        {
+            await submitForgot();
+            setBusy(false);
+        }
+        else if (stage === "reset")
+        {
+            if (!(await submitReset()))
+            {
+                setBusy(false);
+            }
+        }
         else if (stage === "password")
         {
             await submitSetup();
@@ -269,11 +365,51 @@ export default function Login()
         ...PASSWORD_RULES.map(rule => ({
             id: rule.id,
             label: rule.label,
-            state: values.newPassword.length > 0 && rule.passes(values.newPassword, account?.email ?? "") ? "met" as const : "pending" as const,
+            state: values.newPassword.length > 0 && rule.passes(values.newPassword, account?.email ?? normalizeEmail(values.email)) ? "met" as const : "pending" as const,
         })),
         { id: "leaked", label: LEAKED_LABEL, state: !checked ? "pending" : checked.leaked ? "failed" : "met" },
     ];
     const email = account?.email ?? "";
+    const passwordFields = (
+        <>
+            <motion.div variants={RISE}>
+                <Field
+                    label="New Password"
+                    name="newPassword"
+                    type="password"
+                    autoComplete="new-password"
+                    icon={<Lock />}
+                    invalid={isInvalid("newPassword")}
+                    shake={attempt}
+                    value={values.newPassword}
+                    onChange={event => update("newPassword", event.target.value)}
+                    autoFocus={temporary !== null}
+                />
+            </motion.div>
+            <motion.ul variants={RISE} className={styles.rules} aria-label="Password Requirements">
+                {checks.map(check => (
+                    <li key={check.id} className={check.state === "met" ? styles.met : check.state === "failed" ? styles.failed : ""}>
+                        <span className={styles.tick} aria-hidden="true">{check.state === "failed" ? <Close /> : <Check />}</span>
+                        <span>{check.label}</span>
+                        <span className="srOnly">{check.state === "met" ? "Met" : "Not Met"}</span>
+                    </li>
+                ))}
+            </motion.ul>
+            <motion.div variants={RISE}>
+                <Field
+                    label="Confirm Password"
+                    name="confirmation"
+                    type="password"
+                    autoComplete="new-password"
+                    icon={<Lock />}
+                    invalid={isInvalid("confirmation")}
+                    shake={attempt}
+                    value={values.confirmation}
+                    onChange={event => update("confirmation", event.target.value)}
+                />
+            </motion.div>
+        </>
+    );
 
     return (
         <div className={styles.page}>
@@ -370,42 +506,59 @@ export default function Login()
                                                 />
                                             </motion.div>
                                         )}
+                                        {passwordFields}
+                                    </>
+                                )}
+                                {stage === "forgot" && (
+                                    <>
+                                        <motion.h1 variants={RISE}>Reset Your Password</motion.h1>
+                                        <motion.p variants={RISE} className={styles.note}>
+                                            Enter the email you sign in with, and we'll send you a 6-digit code.
+                                        </motion.p>
                                         <motion.div variants={RISE}>
                                             <Field
-                                                label="New Password"
-                                                name="newPassword"
-                                                type="password"
-                                                autoComplete="new-password"
-                                                icon={<Lock />}
-                                                invalid={isInvalid("newPassword")}
+                                                label="Email"
+                                                name="email"
+                                                type="email"
+                                                inputMode="email"
+                                                autoComplete="username"
+                                                spellCheck={false}
+                                                icon={<Mail />}
+                                                invalid={isInvalid("email")}
                                                 shake={attempt}
-                                                value={values.newPassword}
-                                                onChange={event => update("newPassword", event.target.value)}
-                                                autoFocus={temporary !== null}
+                                                value={values.email}
+                                                onChange={event => update("email", event.target.value)}
+                                                autoFocus
                                             />
                                         </motion.div>
-                                        <motion.ul variants={RISE} className={styles.rules} aria-label="Password Requirements">
-                                            {checks.map(check => (
-                                                <li key={check.id} className={check.state === "met" ? styles.met : check.state === "failed" ? styles.failed : ""}>
-                                                    <span className={styles.tick} aria-hidden="true">{check.state === "failed" ? <Close /> : <Check />}</span>
-                                                    <span>{check.label}</span>
-                                                    <span className="srOnly">{check.state === "met" ? "Met" : "Not Met"}</span>
-                                                </li>
-                                            ))}
-                                        </motion.ul>
+                                    </>
+                                )}
+                                {stage === "reset" && (
+                                    <>
+                                        <motion.h1 variants={RISE}>Choose a New Password</motion.h1>
+                                        <motion.p variants={RISE} className={styles.note}>
+                                            Enter the code we sent to
+                                            {" "}
+                                            <strong>{normalizeEmail(values.email)}</strong>
+                                            , then your new password.
+                                        </motion.p>
+                                        <input type="email" name="email" autoComplete="username" value={normalizeEmail(values.email)} readOnly hidden />
                                         <motion.div variants={RISE}>
                                             <Field
-                                                label="Confirm Password"
-                                                name="confirmation"
-                                                type="password"
-                                                autoComplete="new-password"
-                                                icon={<Lock />}
-                                                invalid={isInvalid("confirmation")}
+                                                label="6-Digit Code"
+                                                name="code"
+                                                inputMode="numeric"
+                                                autoComplete="one-time-code"
+                                                maxLength={7}
+                                                icon={<Shield />}
+                                                invalid={isInvalid("code")}
                                                 shake={attempt}
-                                                value={values.confirmation}
-                                                onChange={event => update("confirmation", event.target.value)}
+                                                value={values.code}
+                                                onChange={event => update("code", event.target.value.replace(/[^\d ]/g, ""))}
+                                                autoFocus
                                             />
                                         </motion.div>
+                                        {passwordFields}
                                     </>
                                 )}
                                 {stage === "signIn" && (
@@ -447,7 +600,17 @@ export default function Login()
                                         {SUBMIT[stage]}
                                     </Button>
                                 </motion.div>
-                                {stage !== "signIn" && (
+                                {stage === "signIn" && (
+                                    <motion.button variants={RISE} type="button" className={styles.switch} onClick={() => setRecovery("forgot")}>
+                                        Forgot Your Password?
+                                    </motion.button>
+                                )}
+                                {(stage === "forgot" || stage === "reset") && (
+                                    <motion.button variants={RISE} type="button" className={styles.switch} onClick={() => setRecovery(null)}>
+                                        Back to Sign In
+                                    </motion.button>
+                                )}
+                                {stage !== "signIn" && stage !== "forgot" && stage !== "reset" && (
                                     <motion.button variants={RISE} type="button" className={styles.switch} onClick={() => void signOut()}>
                                         Use a Different Account
                                     </motion.button>

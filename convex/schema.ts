@@ -34,6 +34,8 @@ export const auditAction = v.union(
     v.literal("resetClinician"),
 );
 
+export const codePurpose = v.union(v.literal("signUp"), v.literal("reset"));
+
 export const targets = v.object({ rangeOfMotion: v.number(), strength: v.number(), speed: v.number() });
 
 export const summary = v.object({
@@ -117,6 +119,16 @@ export default defineSchema({
     })
         .index("by_patientID_at", ["patientID", "at"])
         .index("by_actorID_at", ["actorID", "at"]),
+
+    emailCodes: defineTable({
+        email: v.string(),
+        purpose: codePurpose,
+        hash: v.string(),
+        expiresAt: v.number(),
+        attempts: v.number(),
+        verifiedAt: v.optional(v.number()),
+    })
+        .index("by_email_purpose", ["email", "purpose"]),
 
     twoFactor: defineTable({
         userID: v.id("users"),

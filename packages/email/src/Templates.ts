@@ -36,3 +36,21 @@ export function passwordReset(name: string, email: string, temporaryPassword: st
         closing: "For your security, this temporary password stops working once you set a new one.",
     });
 }
+
+export type CodePurpose = "signUp" | "reset";
+
+export function emailCode(name: string, purpose: CodePurpose, code: string): IEmail
+{
+    return render({
+        category: "Security",
+        title: purpose === "signUp" ? "Verify Your Email" : "Reset Your Password",
+        greeting: `Hi ${name},`,
+        paragraphs: [
+            purpose === "signUp"
+                ? "Enter the code below in the HARA console to confirm this is your email and finish creating your account."
+                : "Enter the code below to choose a new password for your HARA account.",
+        ],
+        details: [{ label: "Code", value: code }],
+        closing: "This code expires in 15 minutes. If you did not ask for it, you can ignore this email.",
+    });
+}
