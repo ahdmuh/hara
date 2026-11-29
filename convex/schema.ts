@@ -24,6 +24,7 @@ export const milestoneKind = v.union(
     v.literal("range"),
     v.literal("strength"),
     v.literal("speed"),
+    v.literal("easterEgg"),
 );
 
 export const auditAction = v.union(

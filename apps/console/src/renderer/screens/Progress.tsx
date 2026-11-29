@@ -1,4 +1,4 @@
-import { MILESTONE_TITLES, MilestoneBadge, type MilestoneKind } from "@hara/badges";
+import { MILESTONES, MilestoneBadge, type MilestoneKind } from "@hara/badges";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { GAMES } from "../Games";
@@ -32,6 +32,8 @@ function formatDay(date: Date): string
 
 export default function Progress({ calibratedAt, achieved, onBack }: IProgressProps)
 {
+    const shown = [...SHOWN, ...achieved.filter(kind => MILESTONES[kind].group === "secret")];
+    const hidden = Math.max(0, HIDDEN - (shown.length - SHOWN.length));
     const row = useRef<HTMLUListElement>(null);
     const [more, setMore] = useState(true);
 
@@ -133,7 +135,7 @@ export default function Progress({ calibratedAt, achieved, onBack }: IProgressPr
                                     <span className={styles.pennant}>
                                         <MilestoneBadge kind={NEXT[game.id] ?? "first"} size={22} />
                                     </span>
-                                    <small>{MILESTONE_TITLES[NEXT[game.id] ?? "first"]}</small>
+                                    <small>{MILESTONES[NEXT[game.id] ?? "first"].title}</small>
                                 </motion.span>
                             </div>
                         </motion.li>
@@ -143,7 +145,7 @@ export default function Progress({ calibratedAt, achieved, onBack }: IProgressPr
                     <h2>Milestones</h2>
                     <div className={`${styles.shelf} ${more ? styles.fading : ""}`}>
                         <ul ref={row} className={styles.badges} onScroll={measure}>
-                            {SHOWN.map((kind, index) =>
+                            {shown.map((kind, index) =>
                             {
                                 const earned = achieved.includes(kind);
                                 return (
@@ -157,17 +159,17 @@ export default function Progress({ calibratedAt, achieved, onBack }: IProgressPr
                                         <span className={styles.badge}>
                                             <MilestoneBadge kind={kind} size={56} />
                                         </span>
-                                        <span className={styles.title}>{MILESTONE_TITLES[kind]}</span>
+                                        <span className={styles.title}>{MILESTONES[kind].title}</span>
                                     </motion.li>
                                 );
                             })}
-                            {Array.from({ length: HIDDEN }, (_, index) => (
+                            {Array.from({ length: hidden }, (_, index) => (
                                 <motion.li
                                     key={`hidden-${index}`}
                                     className={styles.mystery}
                                     initial={{ opacity: 0, scale: 0.85 }}
                                     animate={{ opacity: 1, scale: 1 }}
-                                    transition={{ duration: 0.5, delay: 0.3 + 0.05 * (SHOWN.length + index), ease: EASE }}
+                                    transition={{ duration: 0.5, delay: 0.3 + 0.05 * (shown.length + index), ease: EASE }}
                                 >
                                     <span className={styles.badge}>
                                         <span className={styles.question}>?</span>

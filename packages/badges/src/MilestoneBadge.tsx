@@ -90,6 +90,18 @@ const STYLES: Record<MilestoneKind, IStyle> = {
             </g>
         ),
     },
+    easterEgg: {
+        from: "#f9a8d4",
+        to: "#a21caf",
+        ink: "#ffffff",
+        shape: "circle",
+        glyph: (
+            <g fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M20 10.5 C25 10.5 28 18 28 22.5 C28 27 24.5 30 20 30 C15.5 30 12 27 12 22.5 C12 18 15 10.5 20 10.5 Z" />
+                <path d="M12.6 20.5 L15.5 22.5 L18 20.5 L20.5 22.5 L23 20.5 L25.5 22.5 L27.4 20.5" />
+            </g>
+        ),
+    },
     range: {
         from: "#fdba74",
         to: "#c2410c",
