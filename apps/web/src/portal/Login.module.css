@@ -214,3 +214,54 @@
     color: var(--ink);
     background: var(--mist);
 }
+
+.enrol
+{
+    display: grid;
+    grid-template-columns: 132px 1fr;
+    gap: 18px;
+    align-items: center;
+    padding: 16px;
+    border-radius: var(--radius);
+    background: var(--paper);
+}
+
+.qr
+{
+    width: 132px;
+    height: 132px;
+    padding: 10px;
+    border-radius: var(--radius-small);
+    background: var(--white);
+}
+
+.qr img
+{
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.secret
+{
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    font-size: 13px;
+    color: var(--graphite);
+}
+
+.secret span
+{
+    font-weight: 700;
+    color: var(--ink);
+}
+
+.secret code
+{
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 13px;
+    line-height: 1.6;
+    word-break: break-word;
+    user-select: all;
+}

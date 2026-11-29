@@ -99,6 +99,22 @@ export default defineSchema({
     })
         .index("by_key", ["key"]),
 
+    twoFactor: defineTable({
+        userID: v.id("users"),
+        secret: v.string(),
+        enabledAt: v.optional(v.number()),
+        lastStep: v.optional(v.number()),
+    })
+        .index("by_userID", ["userID"]),
+
+    verifiedSessions: defineTable({
+        sessionID: v.string(),
+        userID: v.id("users"),
+        verifiedAt: v.number(),
+    })
+        .index("by_sessionID", ["sessionID"])
+        .index("by_userID", ["userID"]),
+
     linkCodes: defineTable({
         clinicianID: v.id("users"),
         code: v.string(),

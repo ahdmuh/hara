@@ -4,7 +4,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { action, internalQuery, query, type ActionCtx } from "./_generated/server";
-import { currentUser, userWithRole } from "./Access";
+import { userWithRole } from "./Access";
 import { issueTemporaryPassword } from "./Accounts";
 import { sendEmail } from "./Mail";
 
@@ -32,13 +32,12 @@ export const clinicians = query({
 
 export const caller = internalQuery({
     args: {},
-    handler: async ctx => await currentUser(ctx),
+    handler: async ctx => await userWithRole(ctx, "maintainer"),
 });
 
 async function requireMaintainer(ctx: ActionCtx): Promise<Doc<"users"> | null>
 {
-    const user = await ctx.runQuery(internal.Admin.caller, {});
-    return user && user.role === "maintainer" && !user.passwordChangeRequired ? user : null;
+    return await ctx.runQuery(internal.Admin.caller, {});
 }
 
 export const addClinician = action({

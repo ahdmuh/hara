@@ -12,10 +12,23 @@ export async function currentUser(ctx: QueryCtx): Promise<Doc<"users"> | null>
     return id ? await ctx.db.get(id) : null;
 }
 
+export async function sessionVerified(ctx: QueryCtx, user: Doc<"users">): Promise<boolean>
+{
+    if (user.role === "patient")
+    {
+        return true;
+    }
+    const identity = await ctx.auth.getUserIdentity();
+    const record = identity
+        ? await ctx.db.query("verifiedSessions").withIndex("by_sessionID", query => query.eq("sessionID", identity.subject)).unique()
+        : null;
+    return record?.userID === user._id;
+}
+
 export async function userWithRole(ctx: QueryCtx, role: Role): Promise<Doc<"users"> | null>
 {
     const user = await currentUser(ctx);
-    return user && user.role === role && !user.passwordChangeRequired ? user : null;
+    return user && user.role === role && !user.passwordChangeRequired && await sessionVerified(ctx, user) ? user : null;
 }
 
 export async function requireRole(ctx: QueryCtx, role: Role): Promise<Doc<"users">>

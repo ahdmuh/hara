@@ -22,7 +22,12 @@ let world: ReturnType<typeof convexTest>;
 
 async function user(role: Role, passwordChangeRequired = false): Promise<string>
 {
-    return await world.run(async context => await context.db.insert("users", { name: role, email: `${role}${Math.random()}@clinic.example`, role, passwordChangeRequired }));
+    return await world.run(async (context) =>
+    {
+        const userID = await context.db.insert("users", { name: role, email: `${role}${Math.random()}@clinic.example`, role, passwordChangeRequired });
+        await context.db.insert("verifiedSessions", { sessionID: userID, userID, verifiedAt: Date.now() });
+        return userID;
+    });
 }
 
 async function patientOf(clinicianID: string): Promise<string>

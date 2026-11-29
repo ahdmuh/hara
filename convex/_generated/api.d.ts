@@ -18,6 +18,8 @@ import type * as RateLimits from "../RateLimits.js";
 import type * as Seed from "../Seed.js";
 import type * as Summary from "../Summary.js";
 import type * as Sync from "../Sync.js";
+import type * as Totp from "../Totp.js";
+import type * as TwoFactor from "../TwoFactor.js";
 import type * as auth from "../auth.js";
 
 import type {
@@ -37,6 +39,8 @@ declare const fullApi: ApiFromModules<{
   Seed: typeof Seed;
   Summary: typeof Summary;
   Sync: typeof Sync;
+  Totp: typeof Totp;
+  TwoFactor: typeof TwoFactor;
   auth: typeof auth;
 }>;
 

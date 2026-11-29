@@ -12,6 +12,8 @@ Run `bunx convex dev` once to sign in to Convex and write `.env.local`.
 
 Create the first admin with `bunx convex run Accounts:bootstrapAdmin '{"name": "…", "email": "…"}'`. It emails a temporary password.
 
+Clinicians and admins set up an authenticator app on first sign-in. If someone loses their device, an admin's Send Password Reset clears it; for an admin, run `bunx convex run TwoFactor:reset '{"email": "…"}'`.
+
 Patient sign-up is limited to 3 accounts per IP address a day. To exempt your own network while testing, set a comma-separated allowlist: `bunx convex env set RATE_LIMIT_ALLOWLIST "<your IP>"`.
 
 `bun run dev` uses keyboard input: keys 1 to 5 close the thumb to pinky (hold Shift to open), so a quick press is a finger tap. Arrows, Enter and Esc also navigate. Run `VITE_INPUT=device bun run dev` to read the device.

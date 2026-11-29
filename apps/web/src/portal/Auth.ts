@@ -12,6 +12,7 @@ export interface IAccount
     email: string;
     role: Role;
     passwordChangeRequired: boolean;
+    twoFactor: "enroll" | "verify" | "done";
 }
 
 export interface IAccountState
@@ -31,9 +32,14 @@ export function useAccount(): IAccountState
     return { loading: false, account: isAuthenticated ? me ?? null : null };
 }
 
+export function isReady(account: IAccount): boolean
+{
+    return !account.passwordChangeRequired && account.twoFactor === "done";
+}
+
 export function homeFor(account: IAccount): string
 {
-    if (account.passwordChangeRequired)
+    if (!isReady(account))
     {
         return "/login";
     }
