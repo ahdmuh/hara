@@ -24,6 +24,7 @@ import Progress from "./screens/Progress";
 import Settings from "./screens/Settings";
 import SignUp from "./screens/SignUp";
 import Start from "./screens/Start";
+import { forgetTargets, rememberTargets, storedTargets, TargetsContext } from "./Targets";
 import Backdrop from "./ui/Backdrop";
 import { SCREEN, type ITravel } from "./ui/Motion";
 import Toasts, { notify } from "./ui/Toast";
@@ -156,6 +157,16 @@ export default function App()
             rememberName(profile.name);
         }
     }, [profile?.name]);
+
+    const liveTargets = profile?.targets;
+    const targets = useMemo(() => liveTargets ?? storedTargets(), [liveTargets]);
+    useEffect(() =>
+    {
+        if (liveTargets)
+        {
+            rememberTargets(liveTargets);
+        }
+    }, [liveTargets]);
 
     useEffect(() =>
     {
@@ -331,6 +342,7 @@ export default function App()
                         onSignOut={() =>
                         {
                             void signOut();
+                            forgetTargets();
                             setAccount(null);
                             setCalibration(null);
                             setPatient(null);
@@ -365,25 +377,27 @@ export default function App()
 
     return (
         <InputContext value={source}>
-            <main style={{ position: "relative", height: "100%" }}>
-                <div className="titleBar" aria-hidden="true" />
-                {ready && <Backdrop />}
-                <AnimatePresence mode={travel.mode === "dive" || travel.mode === "surface" ? "sync" : "wait"} initial={false} custom={travel}>
-                    <motion.div
-                        key={view.name}
-                        style={{ position: "absolute", inset: 0, willChange: "transform, opacity" }}
-                        variants={SCREEN}
-                        custom={travel}
-                        initial="hidden"
-                        animate="shown"
-                        exit="gone"
-                    >
-                        {ready && render()}
-                    </motion.div>
-                </AnimatePresence>
-                <Toasts />
-                {debugging && <DebugView source={source} />}
-            </main>
+            <TargetsContext value={targets}>
+                <main style={{ position: "relative", height: "100%" }}>
+                    <div className="titleBar" aria-hidden="true" />
+                    {ready && <Backdrop />}
+                    <AnimatePresence mode={travel.mode === "dive" || travel.mode === "surface" ? "sync" : "wait"} initial={false} custom={travel}>
+                        <motion.div
+                            key={view.name}
+                            style={{ position: "absolute", inset: 0, willChange: "transform, opacity" }}
+                            variants={SCREEN}
+                            custom={travel}
+                            initial="hidden"
+                            animate="shown"
+                            exit="gone"
+                        >
+                            {ready && render()}
+                        </motion.div>
+                    </AnimatePresence>
+                    <Toasts />
+                    {debugging && <DebugView source={source} />}
+                </main>
+            </TargetsContext>
         </InputContext>
     );
 }
