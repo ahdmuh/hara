@@ -1,12 +1,12 @@
 import { failedRules, isEmail, MAXIMUM_LENGTH, MINIMUM_LENGTH, normalizeEmail, PATIENT_MINIMUM_LENGTH, timesLeaked } from "@hara/accounts";
-import { emailCode, type CodePurpose } from "@hara/email";
+import { emailCode, type VerifyKind } from "@hara/email";
 import { v } from "convex/values";
 import { components, internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { action, internalMutation, internalQuery, type ActionCtx, type MutationCtx } from "./_generated/server";
 import { sendEmail } from "./Mail";
 import { allowlisted, callerAddress, networkOf } from "./RateLimits";
-import { codePurpose } from "./schema";
+import { verifyKind } from "./schema";
 
 const MINUTE = 60_000;
 
@@ -31,15 +31,15 @@ export function newCode(): string
     return String(value % 1_000_000).padStart(6, "0");
 }
 
-export async function hashCode(email: string, purpose: CodePurpose, code: string): Promise<string>
+export async function hashCode(email: string, kind: VerifyKind, code: string): Promise<string>
 {
-    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${purpose}:${email}:${code.trim()}`));
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${kind}:${email}:${code.trim()}`));
     return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
-async function checkCode(ctx: MutationCtx, email: string, purpose: CodePurpose, hash: string): Promise<Doc<"verifyCodes"> | null>
+async function checkCode(ctx: MutationCtx, email: string, kind: VerifyKind, hash: string): Promise<Doc<"verifyCodes"> | null>
 {
-    const row = await ctx.db.query("verifyCodes").withIndex("by_email_purpose", query => query.eq("email", email).eq("purpose", purpose)).first();
+    const row = await ctx.db.query("verifyCodes").withIndex("by_email_kind", query => query.eq("email", email).eq("kind", kind)).first();
     if (!row || row.expiresAt <= Date.now() || row.attempts >= MAXIMUM_ATTEMPTS)
     {
         return null;
@@ -54,7 +54,7 @@ async function checkCode(ctx: MutationCtx, email: string, purpose: CodePurpose, 
 
 export async function claimSignUp(ctx: MutationCtx, email: string): Promise<boolean>
 {
-    const row = await ctx.db.query("verifyCodes").withIndex("by_email_purpose", query => query.eq("email", email).eq("purpose", "signUp")).first();
+    const row = await ctx.db.query("verifyCodes").withIndex("by_email_kind", query => query.eq("email", email).eq("kind", "signUp")).first();
     if (!row?.verifiedAt || Date.now() - row.verifiedAt >= VERIFIED_MINUTES * MINUTE)
     {
         return false;
@@ -74,21 +74,21 @@ async function allowed(ctx: ActionCtx, email: string): Promise<boolean>
         && await ctx.runMutation(internal.RateLimits.consume, { policy: "emailCodeOverall", subject: "all" });
 }
 
-async function deliver(ctx: ActionCtx, email: string, name: string, purpose: CodePurpose): Promise<boolean>
+async function deliver(ctx: ActionCtx, email: string, name: string, kind: VerifyKind): Promise<boolean>
 {
     const code = newCode();
-    await ctx.runMutation(internal.VerifyCodes.store, { email, purpose, hash: await hashCode(email, purpose, code) });
-    return await sendEmail(email, emailCode(name, purpose, code));
+    await ctx.runMutation(internal.VerifyCodes.store, { email, kind, hash: await hashCode(email, kind, code) });
+    return await sendEmail(email, emailCode(name, kind, code));
 }
 
 export const store = internalMutation({
-    args: { email: v.string(), purpose: codePurpose, hash: v.string() },
+    args: { email: v.string(), kind: verifyKind, hash: v.string() },
     returns: v.null(),
-    handler: async (ctx, { email, purpose, hash }) =>
+    handler: async (ctx, { email, kind, hash }) =>
     {
-        const existing = await ctx.db.query("verifyCodes").withIndex("by_email_purpose", query => query.eq("email", email).eq("purpose", purpose)).collect();
+        const existing = await ctx.db.query("verifyCodes").withIndex("by_email_kind", query => query.eq("email", email).eq("kind", kind)).collect();
         await Promise.all(existing.map(row => ctx.db.delete(row._id)));
-        await ctx.db.insert("verifyCodes", { email, purpose, hash, expiresAt: Date.now() + CODE_MINUTES * MINUTE, attempts: 0 });
+        await ctx.db.insert("verifyCodes", { email, kind, hash, expiresAt: Date.now() + CODE_MINUTES * MINUTE, attempts: 0 });
         return null;
     },
 });

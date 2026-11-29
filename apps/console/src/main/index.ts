@@ -8,7 +8,7 @@ import { DeviceConnection } from "./DeviceConnection";
 import { lockDown, nativeMenu } from "./NativeShell";
 import { SerialPortProvider } from "./SerialPortProvider";
 import { localCipher } from "./LocalKey";
-import { ENCRYPTED_VERSION, SessionStore } from "./SessionStore";
+import { SCHEMA_VERSION, SessionStore } from "./SessionStore";
 
 const device = new DeviceConnection(new SerialPortProvider(), {
     scanMilliseconds: 1000,
@@ -32,7 +32,7 @@ function openSessions(): void
 {
     const folder = app.getPath("userData");
     const path = join(folder, "hara.sqlite");
-    const cipher = localCipher(folder, () => existsSync(path) && versionOf(path) >= ENCRYPTED_VERSION, path);
+    const cipher = localCipher(folder, () => existsSync(path) && versionOf(path) === SCHEMA_VERSION, path);
     database = new DatabaseSync(path);
     database.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL;");
     sessions = new SessionStore(database, cipher);

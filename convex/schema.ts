@@ -35,7 +35,7 @@ export const auditAction = v.union(
     v.literal("deletePatient"),
 );
 
-export const codePurpose = v.union(v.literal("signUp"), v.literal("reset"));
+export const verifyKind = v.union(v.literal("signUp"), v.literal("reset"));
 
 export const targets = v.object({ rangeOfMotion: v.number(), strength: v.number(), speed: v.number() });
 
@@ -124,13 +124,13 @@ export default defineSchema({
 
     verifyCodes: defineTable({
         email: v.string(),
-        purpose: codePurpose,
+        kind: verifyKind,
         hash: v.string(),
         expiresAt: v.number(),
         attempts: v.number(),
         verifiedAt: v.optional(v.number()),
     })
-        .index("by_email_purpose", ["email", "purpose"]),
+        .index("by_email_kind", ["email", "kind"]),
 
     twoFactor: defineTable({
         userID: v.id("users"),
