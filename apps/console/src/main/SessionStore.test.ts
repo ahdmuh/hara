@@ -55,7 +55,7 @@ test("recovers a session interrupted mid-play from its last checkpoint after a r
     expect(restarted.sessions(OWNER)[0]).toMatchObject({ id, endedAt: 30_000, score: 400, fingers: [10, 20, 30, 40, 50] });
 });
 
-test("records each milestone once and keeps the latest calibration", () =>
+test("records each milestone and session tier once and keeps the latest calibration", () =>
 {
     const store = open();
     store.saveCalibration(OWNER, CALIBRATION);
@@ -64,6 +64,9 @@ test("records each milestone once and keeps the latest calibration", () =>
 
     expect(store.recordMilestone(OWNER, "first")).toBe(true);
     expect(store.recordMilestone(OWNER, "first")).toBe(false);
+    expect(store.recordMilestone(OWNER, "sessions", 10)).toBe(true);
+    expect(store.recordMilestone(OWNER, "sessions", 25)).toBe(true);
+    expect(store.recordMilestone(OWNER, "sessions", 10)).toBe(false);
     expect(store.latestCalibration(OWNER)?.id).toBe(latest);
 });
 

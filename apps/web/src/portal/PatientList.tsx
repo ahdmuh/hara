@@ -9,7 +9,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, Close, Search } from "../ui/Ico
 import AutoHeight from "../ui/AutoHeight";
 import { EASE, LIST_LAYOUT, LIST_ROW, SPRING } from "../ui/Motion";
 import { daysSince, relative } from "./Format";
-import { GAMES, MILESTONES, type Game } from "./Games";
+import { GAMES, milestoneTitle, type Game } from "./Games";
 import { MilestoneBadge } from "@hara/badges";
 import styles from "./PatientList.module.css";
 import Sparkline from "./Sparkline";
@@ -262,8 +262,8 @@ export default function PatientList()
                                             {row.patient.milestone
                                                 ? (
                                                         <span className={styles.badge}>
-                                                            <MilestoneBadge kind={row.patient.milestone.kind} size={26} />
-                                                            {MILESTONES[row.patient.milestone.kind].title}
+                                                            <MilestoneBadge {...row.patient.milestone} size={26} />
+                                                            {milestoneTitle(row.patient.milestone)}
                                                         </span>
                                                     )
                                                 : "None"}

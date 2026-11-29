@@ -1,4 +1,4 @@
-import { MILESTONES, MilestoneBadge, type MilestoneKind } from "@hara/badges";
+import { MILESTONES, MilestoneBadge, milestoneKey, milestoneTitle, type IMilestone, type MilestoneKind } from "@hara/badges";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { GAMES } from "../Games";
@@ -13,7 +13,7 @@ import styles from "./Progress.module.css";
 interface IProgressProps
 {
     calibratedAt: Date | null;
-    achieved: MilestoneKind[];
+    achieved: IMilestone[];
     onBack: () => void;
 }
 
@@ -21,7 +21,7 @@ const NEXT: Record<string, MilestoneKind> = { range: "range", strength: "strengt
 
 const FLAG_AT = 0.86;
 
-const SHOWN: MilestoneKind[] = ["linked", "first", "sessions10", "range", "strength", "speed"];
+const SHOWN: IMilestone[] = [{ kind: "linked" }, { kind: "first" }, { kind: "sessions", count: 10 }, { kind: "range" }, { kind: "strength" }, { kind: "speed" }];
 
 const HIDDEN = 8;
 
@@ -32,7 +32,8 @@ function formatDay(date: Date): string
 
 export default function Progress({ calibratedAt, achieved, onBack }: IProgressProps)
 {
-    const shown = [...SHOWN, ...achieved.filter(kind => MILESTONES[kind].group === "secret")];
+    const shown = [...SHOWN, ...achieved.filter(milestone => MILESTONES[milestone.kind].group === "secret")];
+    const earned = new Set(achieved.map(milestoneKey));
     const hidden = Math.max(0, HIDDEN - (shown.length - SHOWN.length));
     const row = useRef<HTMLUListElement>(null);
     const [more, setMore] = useState(true);
@@ -135,7 +136,7 @@ export default function Progress({ calibratedAt, achieved, onBack }: IProgressPr
                                     <span className={styles.pennant}>
                                         <MilestoneBadge kind={NEXT[game.id] ?? "first"} size={22} />
                                     </span>
-                                    <small>{MILESTONES[NEXT[game.id] ?? "first"].title}</small>
+                                    <small>{milestoneTitle({ kind: NEXT[game.id] ?? "first" })}</small>
                                 </motion.span>
                             </div>
                         </motion.li>
@@ -145,21 +146,21 @@ export default function Progress({ calibratedAt, achieved, onBack }: IProgressPr
                     <h2>Milestones</h2>
                     <div className={`${styles.shelf} ${more ? styles.fading : ""}`}>
                         <ul ref={row} className={styles.badges} onScroll={measure}>
-                            {shown.map((kind, index) =>
+                            {shown.map((milestone, index) =>
                             {
-                                const earned = achieved.includes(kind);
+                                const key = milestoneKey(milestone);
                                 return (
                                     <motion.li
-                                        key={kind}
-                                        className={earned ? styles.earned : styles.locked}
+                                        key={key}
+                                        className={earned.has(key) ? styles.earned : styles.locked}
                                         initial={{ opacity: 0, scale: 0.85 }}
                                         animate={{ opacity: 1, scale: 1 }}
                                         transition={{ duration: 0.5, delay: 0.3 + 0.05 * index, ease: EASE }}
                                     >
                                         <span className={styles.badge}>
-                                            <MilestoneBadge kind={kind} size={56} />
+                                            <MilestoneBadge kind={milestone.kind} count={milestone.count} size={56} />
                                         </span>
-                                        <span className={styles.title}>{MILESTONES[kind].title}</span>
+                                        <span className={styles.title}>{milestoneTitle(milestone)}</span>
                                     </motion.li>
                                 );
                             })}

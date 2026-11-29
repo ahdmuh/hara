@@ -35,7 +35,11 @@ function batch(score: number)
     return {
         sessions: [{ localID: "session-1", game: "speed" as const, startedAt: 1, endedAt: 2, score, fingers: [1, 2, 3, 4, 5] }],
         calibrations: [{ localID: "calibration-1", takenAt: 1, fingers: HAND }],
-        milestones: [{ localID: "milestone-1", kind: "first" as const, achievedAt: 2 }],
+        milestones: [
+            { localID: "milestone-1", kind: "first" as const, achievedAt: 2 },
+            { localID: "milestone-2", kind: "sessions" as const, count: 10, achievedAt: 2 },
+            { localID: "milestone-3", kind: "sessions" as const, count: 25, achievedAt: 2 },
+        ],
     };
 }
 
@@ -62,9 +66,9 @@ describe("session sync", () =>
         const first = await me.mutation(api.Sync.upload, batch(100));
         const second = await me.mutation(api.Sync.upload, batch(999));
 
-        expect(first).toEqual({ sessions: ["session-1"], calibrations: ["calibration-1"], milestones: ["milestone-1"] });
+        expect(first).toEqual({ sessions: ["session-1"], calibrations: ["calibration-1"], milestones: ["milestone-1", "milestone-2", "milestone-3"] });
         expect(second).toEqual(first);
-        expect(await counts()).toEqual({ sessions: [100], calibrations: 1, milestones: 1 });
+        expect(await counts()).toEqual({ sessions: [100], calibrations: 1, milestones: 3 });
     });
 
     test("another patient cannot claim or overwrite someone else's records", async () =>

@@ -1,3 +1,4 @@
+import { milestoneKey } from "@hara/badges/milestones";
 import { ConvexError, v } from "convex/values";
 import { mutation } from "./_generated/server";
 import { userWithRole } from "./Access";
@@ -27,7 +28,7 @@ export const upload = mutation({
     args: {
         sessions: v.array(session),
         calibrations: v.array(v.object({ localID: v.string(), takenAt: v.number(), fingers: hand })),
-        milestones: v.array(v.object({ localID: v.string(), kind: milestoneKind, achievedAt: v.number() })),
+        milestones: v.array(v.object({ localID: v.string(), kind: milestoneKind, count: v.optional(v.number()), achievedAt: v.number() })),
     },
     returns: v.object({ sessions: v.array(v.string()), calibrations: v.array(v.string()), milestones: v.array(v.string()) }),
     handler: async (ctx, args) =>
@@ -73,13 +74,13 @@ export const upload = mutation({
             }
             accepted.calibrations.push(calibration.localID);
         }
-        const earned = new Set((await ctx.db.query("milestones").withIndex("by_patientID_achievedAt", query => query.eq("patientID", patient._id)).collect()).map(milestone => milestone.kind));
+        const earned = new Set((await ctx.db.query("milestones").withIndex("by_patientID_achievedAt", query => query.eq("patientID", patient._id)).collect()).map(milestoneKey));
         for (const milestone of args.milestones)
         {
-            if (!earned.has(milestone.kind))
+            if (!earned.has(milestoneKey(milestone)))
             {
-                await ctx.db.insert("milestones", { patientID: patient._id, kind: milestone.kind, achievedAt: milestone.achievedAt });
-                earned.add(milestone.kind);
+                await ctx.db.insert("milestones", { patientID: patient._id, kind: milestone.kind, count: milestone.count, achievedAt: milestone.achievedAt });
+                earned.add(milestoneKey(milestone));
             }
             accepted.milestones.push(milestone.localID);
         }

@@ -60,7 +60,7 @@ describe("linking a clinician", () =>
             linked: true,
             email: null,
             targets: { rangeOfMotion: 70, strength: 60, speed: 80 },
-            milestones: ["linked"],
+            milestones: [{ kind: "linked", count: undefined }],
         });
     });
 

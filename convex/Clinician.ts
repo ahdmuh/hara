@@ -53,7 +53,7 @@ export const patients = query({
                 lastSession: patient.summary?.lastSessionAt,
                 sessionCount: patient.summary?.sessionCount ?? 0,
                 trends: patient.summary?.trends ?? EMPTY_TRENDS,
-                milestone: milestone ? { kind: milestone.kind, achievedAt: milestone.achievedAt } : null,
+                milestone: milestone ? { kind: milestone.kind, count: milestone.count, achievedAt: milestone.achievedAt } : null,
             };
         }));
     },
@@ -96,7 +96,7 @@ export const patient = query({
                 score: session.score,
                 fingers: session.fingers ?? [],
             })),
-            milestones: milestones.map(milestone => ({ kind: milestone.kind, achievedAt: milestone.achievedAt })),
+            milestones: milestones.map(milestone => ({ kind: milestone.kind, count: milestone.count, achievedAt: milestone.achievedAt })),
             calibrations: calibrations.map(calibration => ({
                 takenAt: calibration.takenAt,
                 range: Object.values(calibration.fingers).map(finger => rangePercent(finger.open, finger.fist)),

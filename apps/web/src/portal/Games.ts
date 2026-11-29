@@ -14,4 +14,4 @@ export const GAMES: { id: Game; name: string; unit: string; maximum: number; dig
 
 export const GAME_INFO = Object.fromEntries(GAMES.map(game => [game.id, game])) as Record<Game, (typeof GAMES)[number]>;
 
-export { MILESTONES } from "@hara/badges";
+export { milestoneTitle } from "@hara/badges";
