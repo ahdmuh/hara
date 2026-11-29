@@ -27,11 +27,13 @@ describe("retention", () =>
             await context.db.insert("verifiedSessions", { sessionID: "new", userID: clinicianID, verifiedAt: now - DAY });
             await context.db.insert("linkCodes", { clinicianID, code: "OLDCODE1", expiresAt: now - 31 * DAY, status: "pending" });
             await context.db.insert("linkCodes", { clinicianID, code: "FRESHCD1", expiresAt: now + 20 * DAY, status: "pending" });
-            await context.db.insert("emailCodes", { email: "old@home.example", purpose: "reset", hash: "x", expiresAt: now - 2 * DAY, attempts: 0 });
-            await context.db.insert("emailCodes", { email: "new@home.example", purpose: "reset", hash: "y", expiresAt: now + 60_000, attempts: 0 });
+            await context.db.insert("verificationCodes", { email: "old@home.example", purpose: "reset", hash: "x", expiresAt: now - 2 * DAY, attempts: 0 });
+            await context.db.insert("verificationCodes", { email: "new@home.example", purpose: "reset", hash: "y", expiresAt: now + 60_000, attempts: 0 });
         });
 
-        expect(await world.mutation(internal.Retention.purge, {})).toEqual({ rateLimits: 1, verifiedSessions: 1, linkCodes: 1, emailCodes: 1 });
+        const purged = await world.mutation(internal.Retention.purge, {});
+
+        expect(purged).toEqual({ rateLimits: 1, verifiedSessions: 1, linkCodes: 1, verificationCodes: 1 });
 
         const left = await world.run(async context => ({
             limits: (await context.db.query("rateLimits").collect()).map(limit => limit.key),

@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { rememberName, storedAccount, useEmailCodes, useLinkClinician, useProfile, useRegister, useSignIn, useSignOut } from "./Account";
+import { rememberName, storedAccount, useVerificationCodes, useLinkClinician, useProfile, useRegister, useSignIn, useSignOut } from "./Account";
 import { bridge } from "./Bridge";
 import DebugView from "./DebugView";
 import type { IDeviceStatus } from "../main/DeviceConnection";
@@ -99,7 +99,7 @@ export default function App()
     const [patient, setPatient] = useState<string | null>(() => storedAccount()?.name ?? null);
     const register = useRegister();
     const signIn = useSignIn();
-    const emailCodes = useEmailCodes();
+    const verificationCodes = useVerificationCodes();
     const linkClinician = useLinkClinician();
     const profile = useProfile();
     const signOut = useSignOut();
@@ -256,8 +256,8 @@ export default function App()
                 return (
                     <SignIn
                         onBack={() => setView({ name: "welcome" })}
-                        onSendResetCode={emailCodes.sendResetCode}
-                        onResetPassword={emailCodes.resetPassword}
+                        onSendResetCode={verificationCodes.sendResetCode}
+                        onResetPassword={verificationCodes.resetPassword}
                         onDone={async (id, password) =>
                         {
                             const result = await signIn(id, password);
@@ -276,8 +276,8 @@ export default function App()
                 return (
                     <SignUp
                         onBack={() => setView({ name: "welcome" })}
-                        onSendCode={emailCodes.sendSignUpCode}
-                        onVerifyCode={emailCodes.verifySignUpCode}
+                        onSendCode={verificationCodes.sendSignUpCode}
+                        onVerifyCode={verificationCodes.verifySignUpCode}
                         onDone={async (details) =>
                         {
                             const result = await register(details);
