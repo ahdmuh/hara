@@ -87,7 +87,13 @@ function Clinicians({ inviting, setInviting }: { inviting: boolean; setInviting:
             const result = await addClinician({ name, email });
             if (result.status === "complete")
             {
-                toast.success("Invitation Sent", `${email} will receive a temporary password.`);
+                const sent = (
+                    <>
+                        <em>{email}</em>
+                        {" will receive a temporary password."}
+                    </>
+                );
+                toast.success("Invitation Sent", sent);
                 closeInvite();
             }
             else
@@ -123,7 +129,7 @@ function Clinicians({ inviting, setInviting }: { inviting: boolean; setInviting:
             const result = await resetClinician({ userID: pending.clinician.id });
             if (result.status === "complete")
             {
-                toast.success(pending.kind === "reset" ? "Reset Email Sent" : "Invitation Sent Again", pending.clinician.email);
+                toast.success(pending.kind === "reset" ? "Reset Email Sent" : "Invitation Sent Again", <em>{pending.clinician.email}</em>);
                 setPending(null);
             }
             else
@@ -252,9 +258,10 @@ function Clinicians({ inviting, setInviting }: { inviting: boolean; setInviting:
             </Dialog>
             <Dialog open={pending !== null} title={pending?.kind === "reset" ? "Send Password Reset" : "Resend Invitation"} onClose={() => setPending(null)}>
                 <p className={styles.note}>
+                    <strong>{pending?.clinician.name}</strong>
                     {pending?.kind === "reset"
-                        ? `${pending.clinician.name} will get a temporary password by email and be signed out everywhere until they choose a new one.`
-                        : `${pending?.clinician.name ?? ""} will get a new invitation with a fresh temporary password, and the old one stops working.`}
+                        ? " will get a temporary password by email and be signed out everywhere until they choose a new one."
+                        : " will get a new invitation with a fresh temporary password, and the old one stops working."}
                 </p>
                 <div className={styles.actions}>
                     <Button variant="ghost" onClick={() => setPending(null)}>Cancel</Button>

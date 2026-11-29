@@ -42,9 +42,10 @@ export default function Login()
     const [attempt, setAttempt] = useState(0);
     const [invalid, setInvalid] = useState<FieldName[]>([]);
     const [values, setValues] = useState(EMPTY);
-    const stage: Stage = !account ? "signIn" : account.passwordChangeRequired ? "password" : account.twoFactor === "verify" ? "verify" : account.twoFactor === "enroll" ? "enroll" : "signIn";
+    const target: Stage | null = !account ? "signIn" : account.passwordChangeRequired ? "password" : account.twoFactor === "verify" ? "verify" : account.twoFactor === "enroll" ? "enroll" : null;
     const [ready, setReady] = useState(false);
-    const [shownStage, setShownStage] = useState(stage);
+    const [shownStage, setShownStage] = useState<Stage>(target ?? "signIn");
+    const stage = target ?? shownStage;
 
     if (!loading && !ready)
     {
@@ -170,31 +171,29 @@ export default function Login()
         }
     }
 
-    async function submitCode(): Promise<void>
+    async function submitCode(): Promise<boolean>
     {
         const code = values.code.replace(/\s/g, "");
         if (!/^\d{6}$/.test(code))
         {
-            fail("Enter Your Code", "Enter the 6-digit code from your authenticator app.", ["code"]);
-            return;
+            fail("Enter Your Code", "Enter all 6 digits from your app.", ["code"]);
+            return false;
         }
         try
         {
             const result = await verifyTwoFactor({ code });
             if (result.status === "complete")
             {
-                setValues(EMPTY);
-                setEnrolment(null);
-                return;
+                return true;
             }
             setValues(current => ({ ...current, code: "" }));
             if (result.error === "RATE_LIMITED")
             {
-                fail("Too Many Attempts", "Wait 15 minutes before trying again.", []);
+                fail("Too Many Attempts", "Wait 15 minutes, then try again.", []);
             }
             else if (result.error === "INVALID_CODE")
             {
-                fail("Incorrect Code", "Enter the current code from your authenticator app.", ["code"]);
+                fail("Incorrect Code", "Use the newest code in your app.", ["code"]);
             }
             else
             {
@@ -205,6 +204,7 @@ export default function Login()
         {
             fail("Could Not Verify", "Check your connection and try again.", []);
         }
+        return false;
     }
 
     async function submit(event: FormEvent): Promise<void>
@@ -217,8 +217,10 @@ export default function Login()
         setBusy(true);
         if (stage === "enroll" || stage === "verify")
         {
-            await submitCode();
-            setBusy(false);
+            if (!(await submitCode()))
+            {
+                setBusy(false);
+            }
         }
         else if (stage === "password")
         {

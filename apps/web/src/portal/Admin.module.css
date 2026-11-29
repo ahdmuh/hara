@@ -231,6 +231,17 @@
     color: var(--graphite);
 }
 
+.note strong
+{
+    font-weight: 700;
+    color: var(--ink);
+}
+
+.note + .actions
+{
+    margin-top: 28px;
+}
+
 .actions
 {
     display: grid;
