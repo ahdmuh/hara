@@ -4,12 +4,14 @@ import { useIntent } from "../Intents";
 import GameArt from "../ui/GameArt";
 import Hints from "../ui/Hints";
 import { Home } from "../ui/Icons";
+import { useTarget } from "../Targets";
 import { EASE } from "../ui/Motion";
 import screen from "./Screen.module.css";
 import styles from "./Play.module.css";
 
 export default function Play({ game, onHome }: { game: IGame; onHome: () => void })
 {
+    const target = useTarget(game.id);
     useIntent((intent) =>
     {
         if (intent === "back" || intent === "select")
@@ -35,6 +37,7 @@ export default function Play({ game, onHome }: { game: IGame; onHome: () => void
                     </div>
                     <h1>{game.title}</h1>
                     <p>This Game Is Still in Development</p>
+                    <p>{`Your Target Is ${target}% of Your Best`}</p>
                     <button type="button" className={`${screen.button} ${screen.active}`} onClick={onHome}>
                         <Home />
                         Return Home
