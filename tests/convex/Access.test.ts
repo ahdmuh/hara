@@ -88,6 +88,34 @@ describe("patient data", () =>
     });
 });
 
+describe("access log", () =>
+{
+    test("viewing and changing a patient is recorded against the clinician", async () =>
+    {
+        const clinician = await user("clinician");
+        const patient = await patientOf(clinician);
+
+        await as(clinician).mutation(api.Clinician.viewPatient, { patientID: patient });
+        const targets = { rangeOfMotion: 60, strength: 60, speed: 60 };
+        await as(clinician).mutation(api.Clinician.setTargets, { patientID: patient as never, targets });
+
+        const entries = await world.run(async context => await context.db.query("accessLogs").collect());
+        expect(entries.map(entry => [entry.actorID, entry.action, entry.patientID])).toEqual([
+            [clinician, "viewPatient", patient],
+            [clinician, "updateTargets", patient],
+        ]);
+    });
+
+    test("a clinician cannot log a view of someone else's patient", async () =>
+    {
+        const mine = await user("clinician");
+        const otherPatient = await patientOf(await user("clinician"));
+
+        await expect(as(mine).mutation(api.Clinician.viewPatient, { patientID: otherPatient })).rejects.toThrow();
+        expect(await world.run(async context => await context.db.query("accessLogs").collect())).toEqual([]);
+    });
+});
+
 describe("link pins", () =>
 {
     test("a clinician cannot revoke another clinician's pin", async () =>

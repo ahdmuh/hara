@@ -3,6 +3,7 @@ import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import { requireRole, userWithRole } from "./Access";
+import { record } from "./Audit";
 import { targets as targetsValidator } from "./schema";
 
 const DAY = 86_400_000;
@@ -116,6 +117,24 @@ export const setTargets = mutation({
             throw new ConvexError("INVALID_TARGETS");
         }
         await ctx.db.patch(args.patientID, { targets: args.targets });
+        await record(ctx, { actorID: clinician._id, action: "updateTargets", patientID: args.patientID });
+        return null;
+    },
+});
+
+export const viewPatient = mutation({
+    args: { patientID: v.string() },
+    returns: v.null(),
+    handler: async (ctx, args) =>
+    {
+        const clinician = await requireRole(ctx, "clinician");
+        const patientID = ctx.db.normalizeId("patients", args.patientID);
+        if (!patientID)
+        {
+            throw new ConvexError("NOT_FOUND");
+        }
+        await ownedPatient(ctx, clinician._id, patientID);
+        await record(ctx, { actorID: clinician._id, action: "viewPatient", patientID });
         return null;
     },
 });
@@ -156,6 +175,7 @@ export const createPin = mutation({
             {
                 const expiresAt = Date.now() + PIN_DAYS * DAY;
                 await ctx.db.insert("linkCodes", { clinicianID: clinician._id, code, expiresAt, status: "pending" });
+                await record(ctx, { actorID: clinician._id, action: "createCode" });
                 return { code, expiresAt };
             }
         }
@@ -175,6 +195,7 @@ export const revokePin = mutation({
             throw new ConvexError("NOT_FOUND");
         }
         await ctx.db.patch(pin._id, { status: "revoked" });
+        await record(ctx, { actorID: clinician._id, action: "revokeCode" });
         return null;
     },
 });
