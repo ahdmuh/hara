@@ -217,7 +217,7 @@ export const profile = query({
             linked: !!patient.clinicianID,
             email: user.email ?? null,
             targets: patient.targets ?? DEFAULT_TARGETS,
-            milestones: milestones.map(milestone => milestone.kind),
+            milestones: milestones.map(milestone => ({ kind: milestone.kind, count: milestone.count })),
         };
     },
 });

@@ -1,4 +1,5 @@
 import { normalizeEmail } from "@hara/accounts";
+import { SESSION_TIERS } from "@hara/badges/milestones";
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation } from "./_generated/server";
@@ -46,7 +47,7 @@ export const demoPatients = internalMutation({
             const start = { rangeOfMotion: 30 + next() * 25, strength: 3 + next() * 4, speed: 1 + next() * 1.2 };
             const gain = { rangeOfMotion: 45, strength: 9, speed: 2.6 };
             const bias = Array.from({ length: 5 }, () => 0.75 + next() * 0.5);
-            const milestones: Pick<Doc<"milestones">, "kind" | "achievedAt">[] = [{ kind: "linked", achievedAt: now - linkedDaysAgo * DAY }];
+            const milestones: Pick<Doc<"milestones">, "kind" | "count" | "achievedAt">[] = [{ kind: "linked", achievedAt: now - linkedDaysAgo * DAY }];
             let count = 0;
             let latest = 0;
             for (let day = linkedDaysAgo; day > idleDays; day -= 1 + Math.floor(next() * 3))
@@ -71,9 +72,9 @@ export const demoPatients = internalMutation({
                 {
                     milestones.push({ kind: "first", achievedAt: startedAt });
                 }
-                if (count === 10 || count === 25 || count === 50)
+                if ((SESSION_TIERS as readonly number[]).includes(count))
                 {
-                    milestones.push({ kind: `sessions${count}`, achievedAt: startedAt });
+                    milestones.push({ kind: "sessions", count, achievedAt: startedAt });
                 }
                 if (game === "rangeOfMotion" && Math.min(...fingers) > 60 && !milestones.some(entry => entry.kind === "range"))
                 {

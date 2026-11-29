@@ -371,7 +371,7 @@ export default function App()
                     />
                 );
             case "progress":
-                return <Progress calibratedAt={calibratedAt} achieved={profile?.milestones ?? (linked ? ["linked"] : [])} onBack={goHome} />;
+                return <Progress calibratedAt={calibratedAt} achieved={profile?.milestones ?? (linked ? [{ kind: "linked" }] : [])} onBack={goHome} />;
         }
     }
 

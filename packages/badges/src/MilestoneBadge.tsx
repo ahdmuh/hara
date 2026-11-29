@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from "react";
-import type { MilestoneKind } from "./Milestones";
+import type { IMilestone, MilestoneKind } from "./Milestones";
 
 interface IStyle
 {
@@ -12,7 +12,27 @@ interface IStyle
 
 const NUMBER = { fontFamily: "var(--figure)", fontWeight: 700, fontSize: 11, textAnchor: "middle" } as const;
 
-const STYLES: Record<MilestoneKind, IStyle> = {
+const BRONZE = { at: 0, from: "#e8a46c", to: "#8a4b22", ink: "#fff7ed" };
+
+const MEDALS = [
+    { at: 50, from: "#fde047", to: "#ca8a04", ink: "#422006" },
+    { at: 25, from: "#f3f4f6", to: "#9ca3af", ink: "#1f2937" },
+    BRONZE,
+];
+
+function medal(count: number): IStyle
+{
+    const tone = MEDALS.find(entry => count >= entry.at) ?? BRONZE;
+    return {
+        from: tone.from,
+        to: tone.to,
+        ink: tone.ink,
+        shape: "medal",
+        glyph: <text x="20" y="22.5" fill="currentColor" style={NUMBER}>{count}</text>,
+    };
+}
+
+const STYLES: Record<Exclude<MilestoneKind, "sessions">, IStyle> = {
     linked: {
         from: "#2dd4bf",
         to: "#0f766e",
@@ -31,27 +51,6 @@ const STYLES: Record<MilestoneKind, IStyle> = {
         ink: "#ffffff",
         shape: "circle",
         glyph: <path fill="currentColor" d="M20 10 L22.6 17.4 L30 20 L22.6 22.6 L20 30 L17.4 22.6 L10 20 L17.4 17.4 Z" />,
-    },
-    sessions10: {
-        from: "#e8a46c",
-        to: "#8a4b22",
-        ink: "#fff7ed",
-        shape: "medal",
-        glyph: <text x="20" y="22.5" fill="currentColor" style={NUMBER}>10</text>,
-    },
-    sessions25: {
-        from: "#f3f4f6",
-        to: "#9ca3af",
-        ink: "#1f2937",
-        shape: "medal",
-        glyph: <text x="20" y="22.5" fill="currentColor" style={NUMBER}>25</text>,
-    },
-    sessions50: {
-        from: "#fde047",
-        to: "#ca8a04",
-        ink: "#422006",
-        shape: "medal",
-        glyph: <text x="20" y="22.5" fill="currentColor" style={NUMBER}>50</text>,
     },
     difficulty: {
         from: "#c4b5fd",
@@ -141,10 +140,10 @@ function Shape({ shape, fill }: { shape: IStyle["shape"]; fill: string })
     }
 }
 
-export default function MilestoneBadge({ kind, size = 32 }: { kind: MilestoneKind; size?: number })
+export default function MilestoneBadge({ kind, count, size = 32 }: IMilestone & { size?: number })
 {
     const id = useId();
-    const style = STYLES[kind];
+    const style = kind === "sessions" ? medal(count ?? 0) : STYLES[kind];
     const gradient = `badge-${id}`;
     return (
         <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true" style={{ flex: "none", color: style.ink, overflow: "visible" }}>

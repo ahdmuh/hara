@@ -19,6 +19,7 @@
     "dependencies": {
         "@convex-dev/auth": "2.1.0",
         "@hara/accounts": "workspace:*",
+        "@hara/badges": "workspace:*",
         "@hara/email": "workspace:*",
         "convex": "1.51.0"
     },

@@ -17,9 +17,7 @@ export const game = v.union(v.literal("rangeOfMotion"), v.literal("strength"), v
 export const milestoneKind = v.union(
     v.literal("linked"),
     v.literal("first"),
-    v.literal("sessions10"),
-    v.literal("sessions25"),
-    v.literal("sessions50"),
+    v.literal("sessions"),
     v.literal("difficulty"),
     v.literal("range"),
     v.literal("strength"),
@@ -83,6 +81,7 @@ export default defineSchema({
     milestones: defineTable({
         patientID: v.id("patients"),
         kind: milestoneKind,
+        count: v.optional(v.number()),
         achievedAt: v.number(),
     })
         .index("by_patientID_achievedAt", ["patientID", "achievedAt"]),

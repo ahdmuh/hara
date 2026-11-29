@@ -49,7 +49,7 @@ export function useSync(owner: string | null, nudge: number): void
                         takenAt: calibration.takenAt,
                         fingers: calibration.fingers,
                     })),
-                    milestones: milestones.map(milestone => ({ localID: milestone.id, kind: milestone.kind, achievedAt: milestone.achievedAt })),
+                    milestones: milestones.map(({ id, ...milestone }) => ({ localID: id, ...milestone })),
                 });
                 await Promise.all([
                     bridge.markSynced("sessions", accepted.sessions),

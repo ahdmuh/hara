@@ -1,9 +1,8 @@
 import { randomUUID } from "node:crypto";
+import type { MilestoneKind } from "@hara/badges/milestones";
 import type { HandCalibration } from "@hara/input";
 
 export type Game = "rangeOfMotion" | "strength" | "speed";
-
-export type MilestoneKind = "first" | "sessions10" | "sessions25" | "sessions50" | "difficulty" | "range" | "strength" | "speed" | "easterEgg";
 
 type Value = string | number | null;
 
@@ -41,6 +40,7 @@ export interface IMilestone
 {
     id: string;
     kind: MilestoneKind;
+    count?: number;
     achievedAt: number;
 }
 
@@ -98,6 +98,16 @@ const MIGRATIONS = [
     );
     CREATE INDEX sessions_owner ON sessions (owner, started_at);
     CREATE INDEX calibrations_owner ON calibrations (owner, taken_at);`,
+    `DROP TABLE milestones;
+    CREATE TABLE milestones (
+        id TEXT PRIMARY KEY,
+        owner TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        count INTEGER,
+        achieved_at INTEGER NOT NULL,
+        synced_at INTEGER
+    );
+    CREATE UNIQUE INDEX milestones_owner_kind ON milestones (owner, kind, IFNULL(count, 0));`,
 ];
 
 function toSession(row: ISessionRow): ISession
@@ -177,14 +187,14 @@ export class SessionStore
         return row ? { id: row.id, takenAt: row.taken_at, fingers: JSON.parse(row.fingers) as HandCalibration } : null;
     }
 
-    recordMilestone(owner: string, kind: MilestoneKind): boolean
+    recordMilestone(owner: string, kind: MilestoneKind, count?: number): boolean
     {
-        const existing = this.database.prepare("SELECT id FROM milestones WHERE owner = ? AND kind = ?").get(owner, kind);
+        const existing = this.database.prepare("SELECT id FROM milestones WHERE owner = ? AND kind = ? AND count IS ?").get(owner, kind, count ?? null);
         if (existing)
         {
             return false;
         }
-        this.database.prepare("INSERT INTO milestones (id, owner, kind, achieved_at) VALUES (?, ?, ?, ?)").run(this.newID(), owner, kind, this.now());
+        this.database.prepare("INSERT INTO milestones (id, owner, kind, count, achieved_at) VALUES (?, ?, ?, ?, ?)").run(this.newID(), owner, kind, count ?? null, this.now());
         return true;
     }
 
@@ -206,15 +216,16 @@ export class SessionStore
             taken_at: number;
             fingers: string;
         }[];
-        const milestones = this.database.prepare("SELECT id, kind, achieved_at FROM milestones WHERE owner = ? AND synced_at IS NULL").all(owner) as {
+        const milestones = this.database.prepare("SELECT id, kind, count, achieved_at FROM milestones WHERE owner = ? AND synced_at IS NULL").all(owner) as {
             id: string;
             kind: MilestoneKind;
+            count: number | null;
             achieved_at: number;
         }[];
         return {
             sessions: sessions.map(toSession),
             calibrations: calibrations.map(row => ({ id: row.id, takenAt: row.taken_at, fingers: JSON.parse(row.fingers) as HandCalibration })),
-            milestones: milestones.map(row => ({ id: row.id, kind: row.kind, achievedAt: row.achieved_at })),
+            milestones: milestones.map(row => ({ id: row.id, kind: row.kind, count: row.count ?? undefined, achievedAt: row.achieved_at })),
         };
     }
 
