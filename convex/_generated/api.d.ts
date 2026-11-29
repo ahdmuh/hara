@@ -14,7 +14,9 @@ import type * as Admin from "../Admin.js";
 import type * as Clinician from "../Clinician.js";
 import type * as Mail from "../Mail.js";
 import type * as Patients from "../Patients.js";
+import type * as RateLimits from "../RateLimits.js";
 import type * as Seed from "../Seed.js";
+import type * as Summary from "../Summary.js";
 import type * as Sync from "../Sync.js";
 import type * as auth from "../auth.js";
 
@@ -31,7 +33,9 @@ declare const fullApi: ApiFromModules<{
   Clinician: typeof Clinician;
   Mail: typeof Mail;
   Patients: typeof Patients;
+  RateLimits: typeof RateLimits;
   Seed: typeof Seed;
+  Summary: typeof Summary;
   Sync: typeof Sync;
   auth: typeof auth;
 }>;

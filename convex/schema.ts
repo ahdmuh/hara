@@ -28,6 +28,12 @@ export const milestoneKind = v.union(
 
 export const targets = v.object({ rangeOfMotion: v.number(), strength: v.number(), speed: v.number() });
 
+export const summary = v.object({
+    sessionCount: v.number(),
+    lastSessionAt: v.optional(v.number()),
+    trends: v.object({ rangeOfMotion: v.array(v.number()), strength: v.array(v.number()), speed: v.array(v.number()) }),
+});
+
 export default defineSchema({
     users: defineTable({
         name: v.string(),
@@ -43,8 +49,10 @@ export default defineSchema({
     patients: defineTable({
         userID: v.id("users"),
         clinicianID: v.optional(v.id("users")),
+        linkedAt: v.optional(v.number()),
         birthday: v.string(),
         targets: v.optional(targets),
+        summary: v.optional(summary),
     })
         .index("by_userID", ["userID"])
         .index("by_clinicianID", ["clinicianID"]),
@@ -59,6 +67,7 @@ export default defineSchema({
         fingers: v.optional(v.array(v.number())),
     })
         .index("by_patientID_startedAt", ["patientID", "startedAt"])
+        .index("by_patientID_game_startedAt", ["patientID", "game", "startedAt"])
         .index("by_localID", ["localID"]),
 
     milestones: defineTable({
@@ -83,17 +92,16 @@ export default defineSchema({
         .index("by_patientID_takenAt", ["patientID", "takenAt"])
         .index("by_localID", ["localID"]),
 
-    limits: defineTable({
+    rateLimits: defineTable({
         key: v.string(),
         windowStart: v.number(),
         count: v.number(),
     })
         .index("by_key", ["key"]),
 
-    linkPins: defineTable({
+    linkCodes: defineTable({
         clinicianID: v.id("users"),
         code: v.string(),
-        label: v.optional(v.string()),
         expiresAt: v.number(),
         status: v.union(v.literal("pending"), v.literal("used"), v.literal("revoked")),
         usedBy: v.optional(v.id("patients")),

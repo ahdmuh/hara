@@ -14,6 +14,7 @@ const modules = {
     "../../convex/_generated/server.js": () => import("../../convex/_generated/server.js"),
     "../../convex/Patients.ts": () => import("../../convex/Patients"),
     "../../convex/Clinician.ts": () => import("../../convex/Clinician"),
+    "../../convex/RateLimits.ts": () => import("../../convex/RateLimits"),
 };
 
 const DAY = 86_400_000;
@@ -27,7 +28,7 @@ async function setup(code: string, expiresIn = 30 * DAY)
         const clinicianID = await context.db.insert("users", { name: "Clinician", email: "clinician@clinic.example", role: "clinician", passwordChangeRequired: false });
         const userID = await context.db.insert("users", { name: "Avery Morgan", role: "patient", passwordChangeRequired: false });
         const patientID = await context.db.insert("patients", { userID, birthday: "1960-01-01" });
-        await context.db.insert("linkPins", { clinicianID, code, expiresAt: Date.now() + expiresIn, status: "pending" });
+        await context.db.insert("linkCodes", { clinicianID, code, expiresAt: Date.now() + expiresIn, status: "pending" });
         return { clinicianID, userID, patientID };
     });
 }
@@ -47,13 +48,20 @@ describe("linking a clinician", () =>
 
         const state = await world.run(async context => ({
             patient: await context.db.get(patientID),
-            pins: await context.db.query("linkPins").collect(),
+            pins: await context.db.query("linkCodes").collect(),
             milestones: await context.db.query("milestones").collect(),
         }));
         expect(state.patient?.clinicianID).toBe(clinicianID);
+        expect(state.patient?.linkedAt).toBeNumber();
         expect(state.pins[0]?.status).toBe("used");
         expect(state.milestones.map(milestone => milestone.kind)).toEqual(["linked"]);
-        expect(await world.withIdentity({ subject: userID }).query(api.Patients.profile, {})).toEqual({ name: "Avery Morgan", linked: true, email: null, milestones: ["linked"] });
+        expect(await world.withIdentity({ subject: userID }).query(api.Patients.profile, {})).toEqual({
+            name: "Avery Morgan",
+            linked: true,
+            email: null,
+            targets: { rangeOfMotion: 70, strength: 60, speed: 80 },
+            milestones: ["linked"],
+        });
     });
 
     test("an unknown, malformed or expired code is refused", async () =>
@@ -87,7 +95,7 @@ describe("linking a clinician", () =>
         }
 
         await expect(patient.action(api.Patients.linkClinician, { code: "HK7PM2QX" })).rejects.toThrow("RATE_LIMITED");
-        const pins = await world.run(async context => await context.db.query("linkPins").collect());
+        const pins = await world.run(async context => await context.db.query("linkCodes").collect());
         expect(pins[0]?.status).toBe("pending");
     });
 

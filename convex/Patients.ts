@@ -5,13 +5,12 @@ import { components, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { action, internalMutation, internalQuery, query, type MutationCtx } from "./_generated/server";
 import { userWithRole } from "./Access";
+import { allowlisted, callerAddress, networkOf } from "./RateLimits";
 
 const MINIMUM_PASSWORD = 8;
 const MAXIMUM_PASSWORD = 128;
 const FIRST_YEAR = 1900;
-const HOUR = 3_600_000;
-const REGISTRATIONS_PER_HOUR = 60;
-const LINK_ATTEMPTS_PER_HOUR = 8;
+const DEFAULT_TARGETS = { rangeOfMotion: 70, strength: 60, speed: 80 };
 
 function validBirthday(value: string): boolean
 {
@@ -30,44 +29,16 @@ async function redeem(ctx: MutationCtx, input: string, patientID: Id<"patients">
 {
     const code = normalizeLinkCode(input);
     const pin = code
-        ? await ctx.db.query("linkPins").withIndex("by_code_status", query => query.eq("code", code).eq("status", "pending")).first()
+        ? await ctx.db.query("linkCodes").withIndex("by_code_status", query => query.eq("code", code).eq("status", "pending")).first()
         : null;
     if (!pin || pin.expiresAt <= Date.now())
     {
         throw new ConvexError("INVALID_CODE");
     }
-    await ctx.db.patch(patientID, { clinicianID: pin.clinicianID });
+    await ctx.db.patch(patientID, { clinicianID: pin.clinicianID, linkedAt: Date.now() });
     await ctx.db.patch(pin._id, { status: "used", usedBy: patientID });
     await ctx.db.insert("milestones", { patientID, kind: "linked", achievedAt: Date.now() });
 }
-
-export const consume = internalMutation({
-    args: { key: v.string(), maximum: v.number(), windowMilliseconds: v.number() },
-    returns: v.boolean(),
-    handler: async (ctx, args) =>
-    {
-        const now = Date.now();
-        const limit = await ctx.db.query("limits").withIndex("by_key", query => query.eq("key", args.key)).unique();
-        if (!limit || now - limit.windowStart >= args.windowMilliseconds)
-        {
-            if (limit)
-            {
-                await ctx.db.patch(limit._id, { windowStart: now, count: 1 });
-            }
-            else
-            {
-                await ctx.db.insert("limits", { key: args.key, windowStart: now, count: 1 });
-            }
-            return true;
-        }
-        if (limit.count >= args.maximum)
-        {
-            return false;
-        }
-        await ctx.db.patch(limit._id, { count: limit.count + 1 });
-        return true;
-    },
-});
 
 export const createPatient = internalMutation({
     args: { name: v.string(), email: v.string(), birthday: v.string(), code: v.optional(v.string()) },
@@ -104,8 +75,18 @@ export const removePatient = internalMutation({
         const patient = await ctx.db.query("patients").withIndex("by_userID", query => query.eq("userID", userID)).unique();
         if (patient)
         {
-            const milestones = await ctx.db.query("milestones").withIndex("by_patientID_achievedAt", query => query.eq("patientID", patient._id)).collect();
-            await Promise.all(milestones.map(milestone => ctx.db.delete(milestone._id)));
+            const owned = await Promise.all([
+                ctx.db.query("sessions").withIndex("by_patientID_startedAt", query => query.eq("patientID", patient._id)).collect(),
+                ctx.db.query("calibrations").withIndex("by_patientID_takenAt", query => query.eq("patientID", patient._id)).collect(),
+                ctx.db.query("milestones").withIndex("by_patientID_achievedAt", query => query.eq("patientID", patient._id)).collect(),
+            ]);
+            await Promise.all(owned.flat().map(document => ctx.db.delete(document._id)));
+            if (patient.clinicianID)
+            {
+                const clinicianID = patient.clinicianID;
+                const used = await ctx.db.query("linkCodes").withIndex("by_clinicianID_status", query => query.eq("clinicianID", clinicianID).eq("status", "used")).collect();
+                await Promise.all(used.filter(code => code.usedBy === patient._id).map(code => ctx.db.patch(code._id, { usedBy: undefined })));
+            }
             await ctx.db.delete(patient._id);
         }
         const sessions = await ctx.runQuery(components.auth.public.listSessions, { userId: userID });
@@ -139,8 +120,11 @@ export const register = action({
         {
             throw new ConvexError("INVALID_PASSWORD");
         }
-        const allowed = await ctx.runMutation(internal.Patients.consume, { key: "register", maximum: REGISTRATIONS_PER_HOUR, windowMilliseconds: HOUR });
-        if (!allowed)
+        const address = await callerAddress(ctx);
+        const nearby = address && !allowlisted(address)
+            ? await ctx.runMutation(internal.RateLimits.consume, { policy: "registerPerAddress", subject: networkOf(address) })
+            : true;
+        if (!nearby || !(await ctx.runMutation(internal.RateLimits.consume, { policy: "registerOverall", subject: "all" })))
         {
             throw new ConvexError("RATE_LIMITED");
         }
@@ -199,7 +183,7 @@ export const linkClinician = action({
         {
             throw new ConvexError("FORBIDDEN");
         }
-        const allowed = await ctx.runMutation(internal.Patients.consume, { key: `link:${userID}`, maximum: LINK_ATTEMPTS_PER_HOUR, windowMilliseconds: HOUR });
+        const allowed = await ctx.runMutation(internal.RateLimits.consume, { policy: "linkPerPatient", subject: userID });
         if (!allowed)
         {
             throw new ConvexError("RATE_LIMITED");
@@ -228,6 +212,7 @@ export const profile = query({
             name: user.name,
             linked: !!patient.clinicianID,
             email: user.email ?? null,
+            targets: patient.targets ?? DEFAULT_TARGETS,
             milestones: milestones.map(milestone => milestone.kind),
         };
     },

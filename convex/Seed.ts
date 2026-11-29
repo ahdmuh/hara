@@ -2,6 +2,7 @@ import { normalizeEmail } from "@hara/accounts";
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation } from "./_generated/server";
+import { summarize } from "./Summary";
 
 const DAY = 86_400_000;
 const FIRST = ["Amara", "Benjamin", "Chloe", "Daniel", "Elena", "Farid", "Grace", "Hiro", "Isla", "Jonah", "Keira", "Liam", "Maya", "Noah", "Priya", "Rosa"];
@@ -38,8 +39,8 @@ export const demoPatients = internalMutation({
             const name = `${FIRST[Math.floor(next() * FIRST.length)]} ${LAST[Math.floor(next() * LAST.length)]}`;
             const userID = await ctx.db.insert("users", { name, role: "patient", passwordChangeRequired: false });
             const birthday = new Date(now - (35 + Math.floor(next() * 45)) * 365.25 * DAY).toISOString().slice(0, 10);
-            const patientID = await ctx.db.insert("patients", { userID, clinicianID: clinician._id, birthday });
             const linkedDaysAgo = 20 + Math.floor(next() * 140);
+            const patientID = await ctx.db.insert("patients", { userID, clinicianID: clinician._id, linkedAt: now - linkedDaysAgo * DAY, birthday });
             const idleDays = next() < 0.18 ? 8 + Math.floor(next() * 25) : Math.floor(next() * 4);
             const recovery = next() < 0.2 ? -(0.15 + next() * 0.3) : 0.4 + next() * 0.9;
             const start = { rangeOfMotion: 30 + next() * 25, strength: 3 + next() * 4, speed: 1 + next() * 1.2 };
@@ -47,6 +48,7 @@ export const demoPatients = internalMutation({
             const bias = Array.from({ length: 5 }, () => 0.75 + next() * 0.5);
             const milestones: Pick<Doc<"milestones">, "kind" | "achievedAt">[] = [{ kind: "linked", achievedAt: now - linkedDaysAgo * DAY }];
             let count = 0;
+            let latest = 0;
             for (let day = linkedDaysAgo; day > idleDays; day -= 1 + Math.floor(next() * 3))
             {
                 const progress = Math.min(1, ((linkedDaysAgo - day) / 120) * recovery);
@@ -64,6 +66,7 @@ export const demoPatients = internalMutation({
                     fingers,
                 });
                 count++;
+                latest = Math.max(latest, startedAt);
                 if (count === 1)
                 {
                     milestones.push({ kind: "first", achievedAt: startedAt });
@@ -76,6 +79,11 @@ export const demoPatients = internalMutation({
                 {
                     milestones.push({ kind: "range", achievedAt: startedAt });
                 }
+            }
+            const patient = await ctx.db.get(patientID);
+            if (patient && count > 0)
+            {
+                await summarize(ctx, patient, count, latest);
             }
             for (const milestone of milestones)
             {
