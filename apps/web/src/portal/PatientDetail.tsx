@@ -15,7 +15,7 @@ import Tooltip from "../ui/Tooltip";
 import { daysSince, fullDate, relative } from "./Format";
 import LineChart from "./LineChart";
 import { MilestoneBadge } from "@hara/badges";
-import { FINGER_NAMES, GAME_INFO, GAMES, MILESTONE_TITLES, type Game } from "./Games";
+import { FINGER_NAMES, GAME_INFO, GAMES, MILESTONES, type Game } from "./Games";
 import styles from "./PatientDetail.module.css";
 
 const FINGER_COLORS = ["#0a84ff", "#16161a", "#7cc8ee", "#85858f", "#00507a"];
@@ -269,7 +269,7 @@ export default function PatientDetail({ id }: { id: string })
                                 <li key={`${milestone.kind}-${milestone.achievedAt}`}>
                                     <MilestoneBadge kind={milestone.kind} size={36} />
                                     <span>
-                                        <strong>{MILESTONE_TITLES[milestone.kind]}</strong>
+                                        <strong>{MILESTONES[milestone.kind].title}</strong>
                                         <small>{fullDate(milestone.achievedAt)}</small>
                                     </span>
                                 </li>
