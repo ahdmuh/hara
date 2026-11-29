@@ -1,6 +1,6 @@
 import { useSignInWithUsernamePassword } from "@convex-dev/auth/methods/username-password/react";
-import { normalizeEmail, PASSWORD_RULES } from "@hara/accounts";
-import { useAction, useMutation } from "convex/react";
+import { LEAKED_LABEL, MINIMUM_LENGTH, normalizeEmail, PASSWORD_RULES, timesLeaked } from "@hara/accounts";
+import { useAction } from "convex/react";
 import { AnimatePresence, motion } from "motion/react";
 import QRCode from "qrcode";
 import { useEffect, useState, type FormEvent } from "react";
@@ -11,7 +11,7 @@ import { navigate } from "../Router";
 import { siteHref } from "../Site";
 import Button, { LinkButton } from "../ui/Button";
 import Field from "../ui/Field";
-import { ArrowLeft, ArrowRight, Check, Lock, Mail, Shield } from "../ui/Icons";
+import { ArrowLeft, ArrowRight, Check, Close, Lock, Mail, Shield } from "../ui/Icons";
 import { EASE, RISE, STAGGER } from "../ui/Motion";
 import { useToast } from "../ui/Toast";
 import Wordmark from "../ui/Wordmark";
@@ -32,7 +32,8 @@ export default function Login()
     const toast = useToast();
     const { loading, account } = useAccount();
     const { signIn } = useSignInWithUsernamePassword(api.auth);
-    const changePassword = useMutation(api.Accounts.changePassword);
+    const changePassword = useAction(api.Accounts.changePassword);
+    const [leak, setLeak] = useState<{ password: string; leaked: boolean } | null>(null);
     const beginTwoFactor = useAction(api.TwoFactor.begin);
     const verifyTwoFactor = useAction(api.TwoFactor.verify);
     const [enrolment, setEnrolment] = useState<{ secret: string; image: string } | null>(null);
@@ -67,6 +68,31 @@ export default function Login()
             navigate(homeFor(account), { replace: true });
         }
     }, [account, toast]);
+
+    useEffect(() =>
+    {
+        const password = values.newPassword;
+        if (password.length < MINIMUM_LENGTH)
+        {
+            return;
+        }
+        let active = true;
+        const timer = window.setTimeout(() =>
+        {
+            void timesLeaked(password).then((count) =>
+            {
+                if (active)
+                {
+                    setLeak({ password, leaked: (count ?? 0) > 0 });
+                }
+            });
+        }, 350);
+        return () =>
+        {
+            active = false;
+            window.clearTimeout(timer);
+        };
+    }, [values.newPassword]);
 
     useEffect(() =>
     {
@@ -160,6 +186,10 @@ export default function Login()
             {
                 fail("Too Many Attempts", "Wait a minute before trying again.", []);
             }
+            else if (result.error === "BREACHED_PASSWORD")
+            {
+                fail("Password Has Leaked Before", "Choose one that hasn't appeared in a breach.", ["newPassword"]);
+            }
             else
             {
                 fail("Password Too Weak", "Meet every requirement listed below the field.", ["newPassword"]);
@@ -234,6 +264,15 @@ export default function Login()
     }
 
     const isInvalid = (key: FieldName) => invalid.includes(key);
+    const checked = leak?.password === values.newPassword && values.newPassword.length >= MINIMUM_LENGTH ? leak : null;
+    const checks: { id: string; label: string; state: "met" | "failed" | "pending" }[] = [
+        ...PASSWORD_RULES.map(rule => ({
+            id: rule.id,
+            label: rule.label,
+            state: values.newPassword.length > 0 && rule.passes(values.newPassword, account?.email ?? "") ? "met" as const : "pending" as const,
+        })),
+        { id: "leaked", label: LEAKED_LABEL, state: !checked ? "pending" : checked.leaked ? "failed" : "met" },
+    ];
     const email = account?.email ?? "";
 
     return (
@@ -346,17 +385,13 @@ export default function Login()
                                             />
                                         </motion.div>
                                         <motion.ul variants={RISE} className={styles.rules} aria-label="Password Requirements">
-                                            {PASSWORD_RULES.map((rule) =>
-                                            {
-                                                const met = values.newPassword.length > 0 && rule.passes(values.newPassword, email);
-                                                return (
-                                                    <li key={rule.id} className={met ? styles.met : ""}>
-                                                        <span className={styles.tick} aria-hidden="true"><Check /></span>
-                                                        <span>{rule.label}</span>
-                                                        <span className="srOnly">{met ? "Met" : "Not Met"}</span>
-                                                    </li>
-                                                );
-                                            })}
+                                            {checks.map(check => (
+                                                <li key={check.id} className={check.state === "met" ? styles.met : check.state === "failed" ? styles.failed : ""}>
+                                                    <span className={styles.tick} aria-hidden="true">{check.state === "failed" ? <Close /> : <Check />}</span>
+                                                    <span>{check.label}</span>
+                                                    <span className="srOnly">{check.state === "met" ? "Met" : "Not Met"}</span>
+                                                </li>
+                                            ))}
                                         </motion.ul>
                                         <motion.div variants={RISE}>
                                             <Field

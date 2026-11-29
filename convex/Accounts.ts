@@ -1,9 +1,9 @@
-import { failedRules, MINIMUM_LENGTH, normalizeEmail } from "@hara/accounts";
+import { failedRules, MINIMUM_LENGTH, normalizeEmail, timesLeaked } from "@hara/accounts";
 import { invitation } from "@hara/email";
 import { ConvexError, v } from "convex/values";
 import { components, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { internalAction, internalMutation, internalQuery, mutation, query, type ActionCtx } from "./_generated/server";
+import { action, internalAction, internalMutation, internalQuery, query, type ActionCtx } from "./_generated/server";
 import { currentUser, sessionVerified, temporaryPassword } from "./Access";
 import { sendEmail } from "./Mail";
 import { role } from "./schema";
@@ -45,7 +45,23 @@ export const me = query({
     },
 });
 
-export const changePassword = mutation({
+type PasswordResult =
+    | { status: "complete" }
+    | { status: "error"; error: "NOT_SIGNED_IN" | "WEAK_PASSWORD" | "BREACHED_PASSWORD" | "RATE_LIMITED" | "INVALID_CREDENTIALS" };
+
+export const changePassword = action({
+    args: { currentPassword: v.string(), newPassword: v.string() },
+    handler: async (ctx, args): Promise<PasswordResult> =>
+    {
+        if (((await timesLeaked(args.newPassword)) ?? 0) > 0)
+        {
+            return { status: "error", error: "BREACHED_PASSWORD" };
+        }
+        return await ctx.runMutation(internal.Accounts.applyPasswordChange, args);
+    },
+});
+
+export const applyPasswordChange = internalMutation({
     args: { currentPassword: v.string(), newPassword: v.string() },
     handler: async (ctx, { currentPassword, newPassword }) =>
     {
