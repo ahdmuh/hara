@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { app, BrowserWindow, ipcMain, Menu } from "electron";
@@ -6,7 +7,8 @@ import { CHANNELS } from "../shared/IBridge";
 import { DeviceConnection } from "./DeviceConnection";
 import { lockDown, nativeMenu } from "./NativeShell";
 import { SerialPortProvider } from "./SerialPortProvider";
-import { SessionStore } from "./SessionStore";
+import { localCipher } from "./LocalKey";
+import { ENCRYPTED_VERSION, SessionStore } from "./SessionStore";
 
 const device = new DeviceConnection(new SerialPortProvider(), {
     scanMilliseconds: 1000,
@@ -18,11 +20,22 @@ const device = new DeviceConnection(new SerialPortProvider(), {
 let database: DatabaseSync | null = null;
 let sessions: SessionStore | null = null;
 
+function versionOf(path: string): number
+{
+    const probe = new DatabaseSync(path, { readOnly: true });
+    const { user_version: version } = probe.prepare("PRAGMA user_version").get() as { user_version: number };
+    probe.close();
+    return version;
+}
+
 function openSessions(): void
 {
-    database = new DatabaseSync(join(app.getPath("userData"), "hara.sqlite"));
+    const folder = app.getPath("userData");
+    const path = join(folder, "hara.sqlite");
+    const cipher = localCipher(folder, () => existsSync(path) && versionOf(path) >= ENCRYPTED_VERSION, path);
+    database = new DatabaseSync(path);
     database.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL;");
-    sessions = new SessionStore(database);
+    sessions = new SessionStore(database, cipher);
     sessions.recoverInterrupted();
 }
 
