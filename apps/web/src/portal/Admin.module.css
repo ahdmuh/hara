@@ -250,8 +250,80 @@
     margin-top: 6px;
 }
 
+.tabs
+{
+    display: flex;
+    width: max-content;
+    max-width: 100%;
+    overflow-x: auto;
+    gap: 2px;
+    padding: 4px;
+    border-radius: 999px;
+    background: rgb(22 22 26 / 5%);
+    box-shadow: 0 0 0 1px var(--line) inset;
+}
+
+.tab
+{
+    position: relative;
+    padding: 8px 16px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    font-size: 14px;
+    font-weight: 650;
+    white-space: nowrap;
+    color: var(--graphite);
+    transition: color 0.25s var(--ease);
+}
+
+.tab span
+{
+    position: relative;
+}
+
+.selected
+{
+    color: var(--ink);
+}
+
+.tab .pill
+{
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--white);
+    box-shadow: 0 1px 3px rgb(22 22 26 / 12%), 0 0 0 1px var(--line) inset;
+}
+
+.logRow
+{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1.4fr) minmax(0, 1.4fr);
+    align-items: center;
+    gap: 16px;
+    padding: 14px 0;
+    border-top: 1px solid var(--line);
+}
+
+.logRow:first-child
+{
+    border-top: 0;
+}
+
+.footnote
+{
+    font-size: 13px;
+    color: var(--steel);
+}
+
 @media (max-width: 960px)
 {
+    .logRow
+    {
+        grid-template-columns: 1fr 1fr;
+    }
+
     .row
     {
         grid-template-columns: 1fr 1fr;
