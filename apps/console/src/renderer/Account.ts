@@ -54,12 +54,12 @@ async function outcome(call: Promise<CodeResult>): Promise<string | null>
     }
 }
 
-export function useEmailCodes()
+export function useVerificationCodes()
 {
-    const start = useAction(api.EmailCodes.startSignUp);
-    const verify = useAction(api.EmailCodes.verifySignUp);
-    const request = useAction(api.EmailCodes.requestReset);
-    const reset = useAction(api.EmailCodes.resetPassword);
+    const start = useAction(api.VerificationCodes.startSignUp);
+    const verify = useAction(api.VerificationCodes.verifySignUp);
+    const request = useAction(api.VerificationCodes.requestReset);
+    const reset = useAction(api.VerificationCodes.resetPassword);
     return {
         sendSignUpCode: useCallback(async (name: string, email: string) => await outcome(start({ name, email })), [start]),
         verifySignUpCode: useCallback(async (email: string, code: string) => await outcome(verify({ email, code })), [verify]),

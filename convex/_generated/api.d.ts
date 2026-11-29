@@ -13,7 +13,6 @@ import type * as Accounts from "../Accounts.js";
 import type * as Admin from "../Admin.js";
 import type * as Audit from "../Audit.js";
 import type * as Clinician from "../Clinician.js";
-import type * as EmailCodes from "../EmailCodes.js";
 import type * as Mail from "../Mail.js";
 import type * as Patients from "../Patients.js";
 import type * as RateLimits from "../RateLimits.js";
@@ -23,6 +22,7 @@ import type * as Summary from "../Summary.js";
 import type * as Sync from "../Sync.js";
 import type * as Totp from "../Totp.js";
 import type * as TwoFactor from "../TwoFactor.js";
+import type * as VerificationCodes from "../VerificationCodes.js";
 import type * as auth from "../auth.js";
 import type * as crons from "../crons.js";
 
@@ -38,7 +38,6 @@ declare const fullApi: ApiFromModules<{
   Admin: typeof Admin;
   Audit: typeof Audit;
   Clinician: typeof Clinician;
-  EmailCodes: typeof EmailCodes;
   Mail: typeof Mail;
   Patients: typeof Patients;
   RateLimits: typeof RateLimits;
@@ -48,6 +47,7 @@ declare const fullApi: ApiFromModules<{
   Sync: typeof Sync;
   Totp: typeof Totp;
   TwoFactor: typeof TwoFactor;
+  VerificationCodes: typeof VerificationCodes;
   auth: typeof auth;
   crons: typeof crons;
 }>;
