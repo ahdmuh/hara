@@ -1,4 +1,5 @@
 import { normalizeEmail } from "@hara/accounts";
+import { SITE_URL } from "@hara/email";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -7,6 +8,7 @@ import { currentUser } from "./Access";
 import { matchingStep, toBase32 } from "./Totp";
 
 const ISSUER = "HARA";
+const ICON = `${SITE_URL}/icons/hara-180.png`;
 const CODE = /^\d{6}$/;
 
 interface ICaller
@@ -95,7 +97,7 @@ export const begin = action({
         const secret = me.secret ?? toBase32(crypto.getRandomValues(new Uint8Array(20)));
         await ctx.runMutation(internal.TwoFactor.store, { userID: me.userID, secret });
         const label = encodeURIComponent(`${ISSUER}:${me.email}`);
-        return { status: "complete" as const, secret, uri: `otpauth://totp/${label}?secret=${secret}&issuer=${ISSUER}&algorithm=SHA1&digits=6&period=30` };
+        return { status: "complete" as const, secret, uri: `otpauth://totp/${label}?secret=${secret}&issuer=${ISSUER}&algorithm=SHA1&digits=6&period=30&image=${encodeURIComponent(ICON)}` };
     },
 });
 

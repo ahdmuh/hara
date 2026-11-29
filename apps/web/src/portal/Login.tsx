@@ -276,7 +276,7 @@ export default function Login()
                                         <motion.p variants={RISE} className={styles.note}>
                                             {stage === "enroll"
                                                 ? "Scan this code with an authenticator app, then enter the 6-digit code it shows."
-                                                : "Open your authenticator app and enter the 6-digit code for HARA."}
+                                                : "Open your authenticator app and enter the 6-digit code."}
                                         </motion.p>
                                         {stage === "enroll" && (
                                             <motion.div variants={RISE} className={styles.enrol}>
