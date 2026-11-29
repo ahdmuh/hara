@@ -22,7 +22,7 @@ import type * as Summary from "../Summary.js";
 import type * as Sync from "../Sync.js";
 import type * as Totp from "../Totp.js";
 import type * as TwoFactor from "../TwoFactor.js";
-import type * as VerificationCodes from "../VerificationCodes.js";
+import type * as VerifyCodes from "../VerifyCodes.js";
 import type * as auth from "../auth.js";
 import type * as crons from "../crons.js";
 
@@ -47,7 +47,7 @@ declare const fullApi: ApiFromModules<{
   Sync: typeof Sync;
   Totp: typeof Totp;
   TwoFactor: typeof TwoFactor;
-  VerificationCodes: typeof VerificationCodes;
+  VerifyCodes: typeof VerifyCodes;
   auth: typeof auth;
   crons: typeof crons;
 }>;
