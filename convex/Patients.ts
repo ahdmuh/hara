@@ -93,7 +93,7 @@ export async function deletePatientData(ctx: MutationCtx, userID: Id<"users">): 
     await ctx.runMutation(components.auth.public.revokeSessions, { sessionIds: sessions.map(session => session.sessionId) });
     await ctx.runMutation(components.authUsername.public.deleteUsername, { userId: userID });
     const email = (await ctx.db.get(userID))?.email;
-    const codes = email ? await ctx.db.query("verifyCodes").withIndex("by_email_purpose", query => query.eq("email", email)).collect() : [];
+    const codes = email ? await ctx.db.query("verifyCodes").withIndex("by_email_kind", query => query.eq("email", email)).collect() : [];
     await Promise.all(codes.map(code => ctx.db.delete(code._id)));
     await ctx.db.delete(userID);
 }

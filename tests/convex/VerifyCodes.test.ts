@@ -16,9 +16,9 @@ const EMAIL = "avery@home.example";
 
 let world: ReturnType<typeof convexTest>;
 
-async function issue(purpose: "signUp" | "reset", code: string): Promise<void>
+async function issue(kind: "signUp" | "reset", code: string): Promise<void>
 {
-    await world.mutation(internal.VerifyCodes.store, { email: EMAIL, purpose, hash: await hashCode(EMAIL, purpose, code) });
+    await world.mutation(internal.VerifyCodes.store, { email: EMAIL, kind, hash: await hashCode(EMAIL, kind, code) });
 }
 
 async function codes()
@@ -79,7 +79,7 @@ describe("password reset requests", () =>
         await world.run(async context => await context.db.insert("users", { name: "Avery", email: EMAIL, role: "patient", passwordChangeRequired: false }));
 
         expect(await world.action(api.VerifyCodes.requestReset, { email: EMAIL })).toEqual({ status: "complete" });
-        expect((await codes()).map(code => code.purpose)).toEqual(["reset"]);
+        expect((await codes()).map(code => code.kind)).toEqual(["reset"]);
     });
 
     test("a wrong reset code changes nothing", async () =>

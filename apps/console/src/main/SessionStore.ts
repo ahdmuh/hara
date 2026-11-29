@@ -56,86 +56,54 @@ interface ISessionRow
 {
     id: string;
     game: Game;
-    started_at: number;
-    ended_at: number | null;
+    startedAt: number;
+    endedAt: number | null;
     score: number;
     fingers: string;
 }
 
-type Migration = string | ((database: IDatabase, cipher: ICipher) => void);
+export const SCHEMA_VERSION = 5;
 
-function encryptExisting(database: IDatabase, cipher: ICipher): void
-{
-    for (const table of ["sessions", "calibrations"])
-    {
-        const rows = database.prepare(`SELECT id, owner, fingers FROM ${table}`).all() as { id: string; owner: string; fingers: string }[];
-        const update = database.prepare(`UPDATE ${table} SET owner = ?, fingers = ? WHERE id = ?`);
-        rows.forEach(row => update.run(cipher.tag(row.owner), cipher.seal(row.fingers), row.id));
-    }
-    const milestones = database.prepare("SELECT id, owner FROM milestones").all() as { id: string; owner: string }[];
-    const update = database.prepare("UPDATE milestones SET owner = ? WHERE id = ?");
-    milestones.forEach(row => update.run(cipher.tag(row.owner), row.id));
-}
-
-const MIGRATIONS: Migration[] = [
-    `CREATE TABLE sessions (
-        id TEXT PRIMARY KEY,
-        game TEXT NOT NULL,
-        started_at INTEGER NOT NULL,
-        updated_at INTEGER NOT NULL,
-        ended_at INTEGER,
-        score INTEGER NOT NULL DEFAULT 0,
-        fingers TEXT NOT NULL DEFAULT '[]',
-        synced_at INTEGER
-    );
-    CREATE INDEX sessions_started_at ON sessions (started_at);
-    CREATE TABLE calibrations (
-        id TEXT PRIMARY KEY,
-        taken_at INTEGER NOT NULL,
-        fingers TEXT NOT NULL,
-        synced_at INTEGER
-    );
-    CREATE TABLE milestones (
-        id TEXT PRIMARY KEY,
-        kind TEXT NOT NULL UNIQUE,
-        achieved_at INTEGER NOT NULL,
-        synced_at INTEGER
-    );`,
-    `ALTER TABLE sessions ADD COLUMN owner TEXT NOT NULL DEFAULT '';
-    ALTER TABLE calibrations ADD COLUMN owner TEXT NOT NULL DEFAULT '';
-    DROP TABLE milestones;
-    CREATE TABLE milestones (
+const SCHEMA = `DROP TABLE IF EXISTS sessions;
+    DROP TABLE IF EXISTS calibrations;
+    DROP TABLE IF EXISTS milestones;
+    CREATE TABLE sessions (
         id TEXT PRIMARY KEY,
         owner TEXT NOT NULL,
-        kind TEXT NOT NULL,
-        achieved_at INTEGER NOT NULL,
-        synced_at INTEGER,
-        UNIQUE (owner, kind)
+        game TEXT NOT NULL,
+        startedAt INTEGER NOT NULL,
+        updatedAt INTEGER NOT NULL,
+        endedAt INTEGER,
+        score INTEGER NOT NULL DEFAULT 0,
+        fingers TEXT NOT NULL DEFAULT '[]',
+        syncedAt INTEGER
     );
-    CREATE INDEX sessions_owner ON sessions (owner, started_at);
-    CREATE INDEX calibrations_owner ON calibrations (owner, taken_at);`,
-    `DROP TABLE milestones;
+    CREATE TABLE calibrations (
+        id TEXT PRIMARY KEY,
+        owner TEXT NOT NULL,
+        takenAt INTEGER NOT NULL,
+        fingers TEXT NOT NULL,
+        syncedAt INTEGER
+    );
     CREATE TABLE milestones (
         id TEXT PRIMARY KEY,
         owner TEXT NOT NULL,
         kind TEXT NOT NULL,
         count INTEGER,
-        achieved_at INTEGER NOT NULL,
-        synced_at INTEGER
+        achievedAt INTEGER NOT NULL,
+        syncedAt INTEGER
     );
-    CREATE UNIQUE INDEX milestones_owner_kind ON milestones (owner, kind, IFNULL(count, 0));`,
-    encryptExisting,
-];
-
-export const ENCRYPTED_VERSION = MIGRATIONS.indexOf(encryptExisting) + 1;
+    CREATE INDEX sessionsOwner ON sessions (owner, startedAt);
+    CREATE INDEX calibrationsOwner ON calibrations (owner, takenAt);
+    CREATE UNIQUE INDEX milestonesOwnerKind ON milestones (owner, kind, IFNULL(count, 0));`;
 
 function toSession(row: ISessionRow, cipher: ICipher): ISession
 {
     return {
         id: row.id,
         game: row.game,
-        startedAt: row.started_at,
-        endedAt: row.ended_at,
+        startedAt: row.startedAt,
+        endedAt: row.endedAt,
         score: row.score,
         fingers: JSON.parse(cipher.open(row.fingers)) as number[],
     };
@@ -156,32 +124,24 @@ export class SessionStore
     private migrate(): void
     {
         const { user_version: version } = this.database.prepare("PRAGMA user_version").get() as { user_version: number };
-        MIGRATIONS.slice(version).forEach((migration, index) =>
+        if (version !== SCHEMA_VERSION)
         {
-            const next = `PRAGMA user_version = ${version + index + 1}; COMMIT;`;
-            if (typeof migration === "string")
-            {
-                this.database.exec(`BEGIN; ${migration} ${next}`);
-                return;
-            }
-            this.database.exec("BEGIN;");
-            migration(this.database, this.cipher);
-            this.database.exec(next);
-        });
+            this.database.exec(`BEGIN; ${SCHEMA} PRAGMA user_version = ${SCHEMA_VERSION}; COMMIT;`);
+        }
     }
 
     startSession(owner: string, game: Game): string
     {
         const id = this.newID();
         const time = this.now();
-        this.database.prepare("INSERT INTO sessions (id, owner, game, started_at, updated_at) VALUES (?, ?, ?, ?, ?)").run(id, this.cipher.tag(owner), game, time, time);
+        this.database.prepare("INSERT INTO sessions (id, owner, game, startedAt, updatedAt) VALUES (?, ?, ?, ?, ?)").run(id, this.cipher.tag(owner), game, time, time);
         return id;
     }
 
     checkpoint(id: string, score: number, fingers: number[]): void
     {
         this.database
-            .prepare("UPDATE sessions SET score = ?, fingers = ?, updated_at = ? WHERE id = ? AND ended_at IS NULL")
+            .prepare("UPDATE sessions SET score = ?, fingers = ?, updatedAt = ? WHERE id = ? AND endedAt IS NULL")
             .run(score, this.cipher.seal(JSON.stringify(fingers)), this.now(), id);
     }
 
@@ -189,14 +149,14 @@ export class SessionStore
     {
         const time = this.now();
         this.database
-            .prepare("UPDATE sessions SET score = ?, fingers = ?, updated_at = ?, ended_at = ? WHERE id = ? AND ended_at IS NULL")
+            .prepare("UPDATE sessions SET score = ?, fingers = ?, updatedAt = ?, endedAt = ? WHERE id = ? AND endedAt IS NULL")
             .run(score, this.cipher.seal(JSON.stringify(fingers)), time, time, id);
     }
 
     recoverInterrupted(): number
     {
-        const open = this.database.prepare("SELECT id FROM sessions WHERE ended_at IS NULL").all();
-        this.database.prepare("UPDATE sessions SET ended_at = updated_at WHERE ended_at IS NULL").run();
+        const open = this.database.prepare("SELECT id FROM sessions WHERE endedAt IS NULL").all();
+        this.database.prepare("UPDATE sessions SET endedAt = updatedAt WHERE endedAt IS NULL").run();
         return open.length;
     }
 
@@ -204,17 +164,17 @@ export class SessionStore
     {
         const id = this.newID();
         this.database
-            .prepare("INSERT INTO calibrations (id, owner, taken_at, fingers) VALUES (?, ?, ?, ?)")
+            .prepare("INSERT INTO calibrations (id, owner, takenAt, fingers) VALUES (?, ?, ?, ?)")
             .run(id, this.cipher.tag(owner), this.now(), this.cipher.seal(JSON.stringify(fingers)));
         return id;
     }
 
     latestCalibration(owner: string): ICalibrationRecord | null
     {
-        const row = this.database.prepare("SELECT id, taken_at, fingers FROM calibrations WHERE owner = ? ORDER BY taken_at DESC LIMIT 1").get(this.cipher.tag(owner)) as
-            | { id: string; taken_at: number; fingers: string }
+        const row = this.database.prepare("SELECT id, takenAt, fingers FROM calibrations WHERE owner = ? ORDER BY takenAt DESC LIMIT 1").get(this.cipher.tag(owner)) as
+            | { id: string; takenAt: number; fingers: string }
             | undefined;
-        return row ? { id: row.id, takenAt: row.taken_at, fingers: JSON.parse(this.cipher.open(row.fingers)) as HandCalibration } : null;
+        return row ? { id: row.id, takenAt: row.takenAt, fingers: JSON.parse(this.cipher.open(row.fingers)) as HandCalibration } : null;
     }
 
     recordMilestone(owner: string, kind: MilestoneKind, count?: number): boolean
@@ -224,14 +184,14 @@ export class SessionStore
         {
             return false;
         }
-        this.database.prepare("INSERT INTO milestones (id, owner, kind, count, achieved_at) VALUES (?, ?, ?, ?, ?)").run(this.newID(), this.cipher.tag(owner), kind, count ?? null, this.now());
+        this.database.prepare("INSERT INTO milestones (id, owner, kind, count, achievedAt) VALUES (?, ?, ?, ?, ?)").run(this.newID(), this.cipher.tag(owner), kind, count ?? null, this.now());
         return true;
     }
 
     sessions(owner: string): ISession[]
     {
         const rows = this.database
-            .prepare("SELECT id, game, started_at, ended_at, score, fingers FROM sessions WHERE owner = ? ORDER BY started_at DESC")
+            .prepare("SELECT id, game, startedAt, endedAt, score, fingers FROM sessions WHERE owner = ? ORDER BY startedAt DESC")
             .all(this.cipher.tag(owner)) as ISessionRow[];
         return rows.map(row => toSession(row, this.cipher));
     }
@@ -239,33 +199,33 @@ export class SessionStore
     unsynced(owner: string): IUnsynced
     {
         const sessions = this.database
-            .prepare("SELECT id, game, started_at, ended_at, score, fingers FROM sessions WHERE owner = ? AND synced_at IS NULL AND ended_at IS NOT NULL")
+            .prepare("SELECT id, game, startedAt, endedAt, score, fingers FROM sessions WHERE owner = ? AND syncedAt IS NULL AND endedAt IS NOT NULL")
             .all(this.cipher.tag(owner)) as ISessionRow[];
-        const calibrations = this.database.prepare("SELECT id, taken_at, fingers FROM calibrations WHERE owner = ? AND synced_at IS NULL").all(this.cipher.tag(owner)) as {
+        const calibrations = this.database.prepare("SELECT id, takenAt, fingers FROM calibrations WHERE owner = ? AND syncedAt IS NULL").all(this.cipher.tag(owner)) as {
             id: string;
-            taken_at: number;
+            takenAt: number;
             fingers: string;
         }[];
-        const milestones = this.database.prepare("SELECT id, kind, count, achieved_at FROM milestones WHERE owner = ? AND synced_at IS NULL").all(this.cipher.tag(owner)) as {
+        const milestones = this.database.prepare("SELECT id, kind, count, achievedAt FROM milestones WHERE owner = ? AND syncedAt IS NULL").all(this.cipher.tag(owner)) as {
             id: string;
             kind: MilestoneKind;
             count: number | null;
-            achieved_at: number;
+            achievedAt: number;
         }[];
         return {
             sessions: sessions.map(row => toSession(row, this.cipher)),
             calibrations: calibrations.map(row => ({
                 id: row.id,
-                takenAt: row.taken_at,
+                takenAt: row.takenAt,
                 fingers: JSON.parse(this.cipher.open(row.fingers)) as HandCalibration,
             })),
-            milestones: milestones.map(row => ({ id: row.id, kind: row.kind, count: row.count ?? undefined, achievedAt: row.achieved_at })),
+            milestones: milestones.map(row => ({ id: row.id, kind: row.kind, count: row.count ?? undefined, achievedAt: row.achievedAt })),
         };
     }
 
     markSynced(table: "sessions" | "calibrations" | "milestones", ids: string[]): void
     {
-        const statement = this.database.prepare(`UPDATE ${table} SET synced_at = ? WHERE id = ?`);
+        const statement = this.database.prepare(`UPDATE ${table} SET syncedAt = ? WHERE id = ?`);
         const time = this.now();
         ids.forEach(id => statement.run(time, id));
     }

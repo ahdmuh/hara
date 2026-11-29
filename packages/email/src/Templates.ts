@@ -37,16 +37,16 @@ export function passwordReset(name: string, email: string, temporaryPassword: st
     });
 }
 
-export type CodePurpose = "signUp" | "reset";
+export type VerifyKind = "signUp" | "reset";
 
-export function emailCode(name: string, purpose: CodePurpose, code: string): IEmail
+export function emailCode(name: string, kind: VerifyKind, code: string): IEmail
 {
     return render({
         category: "Security",
-        title: purpose === "signUp" ? "Verify Your Email" : "Reset Your Password",
+        title: kind === "signUp" ? "Verify Your Email" : "Reset Your Password",
         greeting: `Hi ${name},`,
         paragraphs: [
-            purpose === "signUp"
+            kind === "signUp"
                 ? "Enter the code below in the HARA console to confirm this is your email and finish creating your account."
                 : "Enter the code below to choose a new password for your HARA account.",
         ],
