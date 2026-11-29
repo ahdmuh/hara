@@ -49,8 +49,8 @@ export default function Login()
     const { loading, account } = useAccount();
     const { signIn } = useSignInWithUsernamePassword(api.auth);
     const changePassword = useAction(api.Accounts.changePassword);
-    const requestReset = useAction(api.VerificationCodes.requestReset);
-    const resetPassword = useAction(api.VerificationCodes.resetPassword);
+    const requestReset = useAction(api.VerifyCodes.requestReset);
+    const resetPassword = useAction(api.VerifyCodes.resetPassword);
     const [recovery, setRecovery] = useState<Recovery>(null);
     const [leak, setLeak] = useState<{ password: string; leaked: boolean } | null>(null);
     const beginTwoFactor = useAction(api.TwoFactor.begin);

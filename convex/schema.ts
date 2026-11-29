@@ -122,7 +122,7 @@ export default defineSchema({
         .index("by_actorID_at", ["actorID", "at"])
         .index("by_at", ["at"]),
 
-    verificationCodes: defineTable({
+    verifyCodes: defineTable({
         email: v.string(),
         purpose: codePurpose,
         hash: v.string(),

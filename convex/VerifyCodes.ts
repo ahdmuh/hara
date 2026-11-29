@@ -37,9 +37,9 @@ export async function hashCode(email: string, purpose: CodePurpose, code: string
     return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
-async function checkCode(ctx: MutationCtx, email: string, purpose: CodePurpose, hash: string): Promise<Doc<"verificationCodes"> | null>
+async function checkCode(ctx: MutationCtx, email: string, purpose: CodePurpose, hash: string): Promise<Doc<"verifyCodes"> | null>
 {
-    const row = await ctx.db.query("verificationCodes").withIndex("by_email_purpose", query => query.eq("email", email).eq("purpose", purpose)).first();
+    const row = await ctx.db.query("verifyCodes").withIndex("by_email_purpose", query => query.eq("email", email).eq("purpose", purpose)).first();
     if (!row || row.expiresAt <= Date.now() || row.attempts >= MAXIMUM_ATTEMPTS)
     {
         return null;
@@ -54,7 +54,7 @@ async function checkCode(ctx: MutationCtx, email: string, purpose: CodePurpose, 
 
 export async function claimSignUp(ctx: MutationCtx, email: string): Promise<boolean>
 {
-    const row = await ctx.db.query("verificationCodes").withIndex("by_email_purpose", query => query.eq("email", email).eq("purpose", "signUp")).first();
+    const row = await ctx.db.query("verifyCodes").withIndex("by_email_purpose", query => query.eq("email", email).eq("purpose", "signUp")).first();
     if (!row?.verifiedAt || Date.now() - row.verifiedAt >= VERIFIED_MINUTES * MINUTE)
     {
         return false;
@@ -77,7 +77,7 @@ async function allowed(ctx: ActionCtx, email: string): Promise<boolean>
 async function deliver(ctx: ActionCtx, email: string, name: string, purpose: CodePurpose): Promise<boolean>
 {
     const code = newCode();
-    await ctx.runMutation(internal.VerificationCodes.store, { email, purpose, hash: await hashCode(email, purpose, code) });
+    await ctx.runMutation(internal.VerifyCodes.store, { email, purpose, hash: await hashCode(email, purpose, code) });
     return await sendEmail(email, emailCode(name, purpose, code));
 }
 
@@ -86,9 +86,9 @@ export const store = internalMutation({
     returns: v.null(),
     handler: async (ctx, { email, purpose, hash }) =>
     {
-        const existing = await ctx.db.query("verificationCodes").withIndex("by_email_purpose", query => query.eq("email", email).eq("purpose", purpose)).collect();
+        const existing = await ctx.db.query("verifyCodes").withIndex("by_email_purpose", query => query.eq("email", email).eq("purpose", purpose)).collect();
         await Promise.all(existing.map(row => ctx.db.delete(row._id)));
-        await ctx.db.insert("verificationCodes", { email, purpose, hash, expiresAt: Date.now() + CODE_MINUTES * MINUTE, attempts: 0 });
+        await ctx.db.insert("verifyCodes", { email, purpose, hash, expiresAt: Date.now() + CODE_MINUTES * MINUTE, attempts: 0 });
         return null;
     },
 });
@@ -107,7 +107,7 @@ export const startSignUp = action({
         {
             return failed("INVALID_EMAIL");
         }
-        if (await ctx.runQuery(internal.VerificationCodes.userByEmail, { email }))
+        if (await ctx.runQuery(internal.VerifyCodes.userByEmail, { email }))
         {
             return failed("EMAIL_TAKEN");
         }
@@ -139,7 +139,7 @@ export const verifySignUp = action({
     handler: async (ctx, args): Promise<CodeResult> =>
     {
         const email = normalizeEmail(args.email);
-        const confirmed = await ctx.runMutation(internal.VerificationCodes.confirmSignUp, { email, hash: await hashCode(email, "signUp", args.code) });
+        const confirmed = await ctx.runMutation(internal.VerifyCodes.confirmSignUp, { email, hash: await hashCode(email, "signUp", args.code) });
         return confirmed ? COMPLETE : failed("INVALID_EMAIL_CODE");
     },
 });
@@ -157,7 +157,7 @@ export const requestReset = action({
         {
             return failed("RATE_LIMITED");
         }
-        const user = await ctx.runQuery(internal.VerificationCodes.userByEmail, { email });
+        const user = await ctx.runQuery(internal.VerifyCodes.userByEmail, { email });
         if (user)
         {
             await deliver(ctx, email, user.name, "reset");
@@ -198,7 +198,7 @@ export const resetPassword = action({
     handler: async (ctx, args): Promise<CodeResult> =>
     {
         const email = normalizeEmail(args.email);
-        const user = await ctx.runQuery(internal.VerificationCodes.userByEmail, { email });
+        const user = await ctx.runQuery(internal.VerifyCodes.userByEmail, { email });
         const staff = !!user && user.role !== "patient";
         const minimumLength = staff ? MINIMUM_LENGTH : PATIENT_MINIMUM_LENGTH;
         if (args.password.length < minimumLength || args.password.length > MAXIMUM_LENGTH || (staff && failedRules(args.password, email).length > 0))
@@ -209,6 +209,6 @@ export const resetPassword = action({
         {
             return failed("BREACHED_PASSWORD");
         }
-        return await ctx.runMutation(internal.VerificationCodes.applyReset, { email, hash: await hashCode(email, "reset", args.code), password: args.password, minimumLength });
+        return await ctx.runMutation(internal.VerifyCodes.applyReset, { email, hash: await hashCode(email, "reset", args.code), password: args.password, minimumLength });
     },
 });
