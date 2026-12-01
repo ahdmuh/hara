@@ -23,3 +23,9 @@
 {
     color: var(--blue);
 }
+
+.development
+{
+    padding: 0.4rem 0.85rem;
+    color: var(--steel);
+}

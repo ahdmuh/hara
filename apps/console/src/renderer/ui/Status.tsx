@@ -10,3 +10,8 @@ export default function Status({ connected }: { connected: boolean })
         </span>
     );
 }
+
+export function DevelopmentTag()
+{
+    return <span className={`${styles.status} ${styles.development}`}>Development Backend</span>;
+}

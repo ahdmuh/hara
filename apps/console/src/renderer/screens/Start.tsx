@@ -3,7 +3,7 @@ import { useInputMode, useIntent } from "../Intents";
 import Hints from "../ui/Hints";
 import Keycap from "../ui/Keycap";
 import { EASE } from "../ui/Motion";
-import Status from "../ui/Status";
+import Status, { DevelopmentTag } from "../ui/Status";
 import Wordmark from "../ui/Wordmark";
 import screen from "./Screen.module.css";
 import styles from "./Start.module.css";
@@ -34,7 +34,7 @@ export default function Start({ connected, version, returning, onStart }: IStart
     return (
         <div className={screen.screen} onClick={onStart}>
             <motion.div className={screen.top} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={LATE}>
-                <span />
+                {import.meta.env.DEV ? <DevelopmentTag /> : <span />}
                 <Status connected={connected} />
             </motion.div>
             <div className={styles.center}>
