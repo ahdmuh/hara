@@ -12,6 +12,8 @@ Run `bunx convex dev` once to sign in to Convex and write `.env.local`.
 
 Both deployments, `production` and `development`, run in Convex's Canada (Central) region so participant data stays in Canada. Deploy production with `bunx convex deploy`.
 
+`bun run dev` connects to the `development` deployment and shows Development Backend on the start screen. Clinician codes only work on the deployment that made them, so a code from projecthara.ca (production) won't link a patient in `bun run dev`. To test linking locally, run the portal against development with `bun run dev:web`, or use an installed release.
+
 Create the first admin with `bunx convex run Accounts:bootstrapAdmin '{"name": "…", "email": "…"}'`. It emails a temporary password.
 
 Clinicians and admins set up an authenticator app on first sign-in. If someone loses their device, an admin's Send Password Reset clears it; for an admin, run `bunx convex run TwoFactor:reset '{"email": "…"}'`.
