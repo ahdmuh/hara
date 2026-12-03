@@ -2,6 +2,7 @@ import { useMutation, useQuery } from "convex/react";
 import { AnimatePresence, motion } from "motion/react";
 import { useState, type FormEvent } from "react";
 import { api } from "../../../../convex/_generated/api";
+import AutoHeight from "../ui/AutoHeight";
 import Button from "../ui/Button";
 import Dialog from "../ui/Dialog";
 import { Check, Close, Copy, Key, Mail } from "../ui/Icons";
@@ -96,92 +97,103 @@ export default function PinDialog({ open, onClose }: { open: boolean; onClose: (
             <p className={styles.note}>
                 {`Patients enter this code when signing up on the console to link their account to you. Each code works once and expires after ${VALID_DAYS} days.`}
             </p>
-            <AnimatePresence mode="wait" initial={false}>
-                {created
-                    ? (
-                            <motion.div
-                                key="created"
-                                className={styles.created}
-                                initial={{ opacity: 0, y: 8 }}
-                                animate={{ opacity: 1, y: 0, transition: { duration: 0.35, ease: EASE } }}
-                                exit={{ opacity: 0, y: -6, transition: { duration: 0.18 } }}
+            <AutoHeight>
+                <AnimatePresence mode="wait" initial={false}>
+                    {created
+                        ? (
+                                <motion.div
+                                    key="created"
+                                    className={styles.created}
+                                    initial={{ opacity: 0, y: 8 }}
+                                    animate={{ opacity: 1, y: 0, transition: { duration: 0.35, ease: EASE } }}
+                                    exit={{ opacity: 0, y: -6, transition: { duration: 0.18 } }}
+                                >
+                                    <div className={styles.pin} aria-live="polite">
+                                        <AnimatePresence mode="wait" initial={false}>
+                                            <motion.span
+                                                key={created.code}
+                                                initial={{ opacity: 0, filter: "blur(6px)" }}
+                                                animate={{ opacity: 1, filter: "blur(0px)", transition: { duration: 0.4, ease: EASE } }}
+                                                exit={{ opacity: 0, filter: "blur(6px)", transition: { duration: 0.2 } }}
+                                            >
+                                                {formatPin(created.code)}
+                                            </motion.span>
+                                        </AnimatePresence>
+                                    </div>
+                                    <p className={styles.valid}>
+                                        {`Valid until ${fullDate(created.expiresAt)}`}
+                                    </p>
+                                    <div className={styles.actions}>
+                                        <Button variant="ghost" icon={<Copy />} onClick={() => void copy(created.code, "Code Copied")}>Copy Code</Button>
+                                        <Button icon={<Mail />} onClick={() => void copy(message, "Message Copied")}>Copy Message</Button>
+                                    </div>
+                                    <button type="button" className={styles.another} onClick={() => setCreated(null)}>Create Another Code</button>
+                                </motion.div>
+                            )
+                        : (
+                                <motion.form
+                                    key="form"
+                                    className={styles.form}
+                                    onSubmit={event => void create(event)}
+                                    initial={{ opacity: 0, y: 8 }}
+                                    animate={{ opacity: 1, y: 0, transition: { duration: 0.35, ease: EASE } }}
+                                    exit={{ opacity: 0, y: -6, transition: { duration: 0.18 } }}
+                                >
+                                    <Button type="submit" icon={<Key />} busy={busy}>Create Code</Button>
+                                </motion.form>
+                            )}
+                </AnimatePresence>
+                <section className={styles.pending}>
+                    <h3>Pending Codes</h3>
+                    <AnimatePresence initial={false}>
+                        {pending.length === 0 && (
+                            <motion.p
+                                key="none"
+                                className={styles.none}
+                                initial={{ opacity: 0, height: 0 }}
+                                animate={{ opacity: 1, height: "auto" }}
+                                exit={{ opacity: 0, height: 0 }}
+                                transition={{ duration: 0.3, ease: EASE }}
                             >
-                                <div className={styles.pin} aria-live="polite">
-                                    <AnimatePresence mode="wait" initial={false}>
-                                        <motion.span
-                                            key={created.code}
-                                            initial={{ opacity: 0, filter: "blur(6px)" }}
-                                            animate={{ opacity: 1, filter: "blur(0px)", transition: { duration: 0.4, ease: EASE } }}
-                                            exit={{ opacity: 0, filter: "blur(6px)", transition: { duration: 0.2 } }}
-                                        >
-                                            {formatPin(created.code)}
-                                        </motion.span>
-                                    </AnimatePresence>
-                                </div>
-                                <p className={styles.valid}>
-                                    {`Valid until ${fullDate(created.expiresAt)}`}
-                                </p>
-                                <div className={styles.actions}>
-                                    <Button variant="ghost" icon={<Copy />} onClick={() => void copy(created.code, "Code Copied")}>Copy Code</Button>
-                                    <Button icon={<Mail />} onClick={() => void copy(message, "Message Copied")}>Copy Message</Button>
-                                </div>
-                                <button type="button" className={styles.another} onClick={() => setCreated(null)}>Create Another Code</button>
-                            </motion.div>
-                        )
-                    : (
-                            <motion.form
-                                key="form"
-                                className={styles.form}
-                                onSubmit={event => void create(event)}
-                                initial={{ opacity: 0, y: 8 }}
-                                animate={{ opacity: 1, y: 0, transition: { duration: 0.35, ease: EASE } }}
-                                exit={{ opacity: 0, y: -6, transition: { duration: 0.18 } }}
-                            >
-                                <Button type="submit" icon={<Key />} busy={busy}>Create Code</Button>
-                            </motion.form>
+                                No codes are waiting to be used.
+                            </motion.p>
                         )}
-            </AnimatePresence>
-            <section className={styles.pending}>
-                <h3>Pending Codes</h3>
-                {pending.length === 0
-                    ? <p className={styles.none}>No codes are waiting to be used.</p>
-                    : (
-                            <ul>
-                                <AnimatePresence initial={false}>
-                                    {pending.map(pin => (
-                                        <motion.li
-                                            key={pin.code}
-                                            layout
-                                            initial={{ opacity: 0, height: 0 }}
-                                            animate={{ opacity: 1, height: "auto" }}
-                                            exit={{ opacity: 0, height: 0 }}
-                                            transition={{ duration: 0.3, ease: EASE }}
+                    </AnimatePresence>
+                    <ul>
+                        <AnimatePresence initial={false}>
+                            {pending.map(pin => (
+                                <motion.li
+                                    key={pin.code}
+                                    initial={{ opacity: 0, height: 0 }}
+                                    animate={{ opacity: 1, height: "auto" }}
+                                    exit={{ opacity: 0, height: 0 }}
+                                    transition={{ duration: 0.3, ease: EASE }}
+                                >
+                                    <span className={styles.row}>
+                                        <span className={styles.code}>{formatPin(pin.code)}</span>
+                                        <span className={styles.meta}>
+                                            <strong>{`Created ${relative(pin.createdAt)}`}</strong>
+                                            <small>{`Until ${fullDate(pin.expiresAt)}`}</small>
+                                        </span>
+                                        <button type="button" className={styles.icon} aria-label={`Copy code ${pin.code}`} onClick={() => void copy(pin.code, "Code Copied")}>
+                                            <Copy />
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className={`${styles.revoke} ${confirming === pin.code ? styles.confirm : ""}`}
+                                            aria-label={confirming === pin.code ? `Confirm revoking code ${pin.code}` : `Revoke code ${pin.code}`}
+                                            onClick={() => void revoke(pin.code)}
                                         >
-                                            <span className={styles.row}>
-                                                <span className={styles.code}>{formatPin(pin.code)}</span>
-                                                <span className={styles.meta}>
-                                                    <strong>{`Created ${relative(pin.createdAt)}`}</strong>
-                                                    <small>{`Until ${fullDate(pin.expiresAt)}`}</small>
-                                                </span>
-                                                <button type="button" className={styles.icon} aria-label={`Copy code ${pin.code}`} onClick={() => void copy(pin.code, "Code Copied")}>
-                                                    <Copy />
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    className={`${styles.revoke} ${confirming === pin.code ? styles.confirm : ""}`}
-                                                    aria-label={confirming === pin.code ? `Confirm revoking code ${pin.code}` : `Revoke code ${pin.code}`}
-                                                    onClick={() => void revoke(pin.code)}
-                                                >
-                                                    {confirming === pin.code ? <Check /> : <Close />}
-                                                    <span>{confirming === pin.code ? "Revoke" : ""}</span>
-                                                </button>
-                                            </span>
-                                        </motion.li>
-                                    ))}
-                                </AnimatePresence>
-                            </ul>
-                        )}
-            </section>
+                                            {confirming === pin.code ? <Check /> : <Close />}
+                                            <span>{confirming === pin.code ? "Revoke" : ""}</span>
+                                        </button>
+                                    </span>
+                                </motion.li>
+                            ))}
+                        </AnimatePresence>
+                    </ul>
+                </section>
+            </AutoHeight>
         </Dialog>
     );
 }

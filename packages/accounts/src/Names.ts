@@ -1,5 +1,7 @@
 export const MAXIMUM_NAME = 60;
 
+export const MAXIMUM_DESCRIPTION = 80;
+
 const PART = /^\p{L}[\p{L}\p{M}]*(?:['’-]\p{L}[\p{L}\p{M}]*)*\.?$/u;
 
 export function filterName(raw: string): string

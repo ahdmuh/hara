@@ -11,6 +11,7 @@ import { fullDate } from "./Format";
 const ACTIONS: Record<string, string> = {
     viewPatient: "Viewed Patient",
     updateTargets: "Changed Targets",
+    updateDescription: "Changed Description",
     createCode: "Created Link Code",
     revokeCode: "Revoked Link Code",
     addClinician: "Added Clinician",

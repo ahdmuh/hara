@@ -28,6 +28,7 @@ export const milestoneKind = v.union(
 export const auditAction = v.union(
     v.literal("viewPatient"),
     v.literal("updateTargets"),
+    v.literal("updateDescription"),
     v.literal("createCode"),
     v.literal("revokeCode"),
     v.literal("addClinician"),
@@ -62,6 +63,7 @@ export default defineSchema({
         clinicianID: v.optional(v.id("users")),
         linkedAt: v.optional(v.number()),
         birthday: v.string(),
+        description: v.optional(v.string()),
         targets: v.optional(targets),
         summary: v.optional(summary),
     })

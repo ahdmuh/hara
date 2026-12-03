@@ -8,7 +8,9 @@ import { Link, navigate } from "../Router";
 import Avatar from "../ui/Avatar";
 import Button from "../ui/Button";
 import Dialog from "../ui/Dialog";
+import Field from "../ui/Field";
 import { ArrowLeft, Sliders } from "../ui/Icons";
+import { MAXIMUM_DESCRIPTION } from "@hara/accounts";
 import { EASE, RISE, SPRING, STAGGER } from "../ui/Motion";
 import { useToast } from "../ui/Toast";
 import Tooltip from "../ui/Tooltip";
@@ -78,6 +80,64 @@ function Targets({ patient, open, onClose }: { patient: IPatient; open: boolean;
     );
 }
 
+function Description({ patient, open, onClose }: { patient: IPatient; open: boolean; onClose: () => void })
+{
+    const toast = useToast();
+    const save = useMutation(api.Clinician.setDescription);
+    const [description, setDescription] = useState(patient.description);
+    const [busy, setBusy] = useState(false);
+
+    function close(): void
+    {
+        setDescription(patient.description);
+        onClose();
+    }
+
+    async function submit(): Promise<void>
+    {
+        setBusy(true);
+        try
+        {
+            await save({ patientID: patient.id as Id<"patients">, description });
+            toast.success("Description Saved");
+            onClose();
+        }
+        catch
+        {
+            toast.error("Could Not Save Description", "Check your connection and try again.");
+        }
+        setBusy(false);
+    }
+    return (
+        <Dialog open={open} title="Edit Description" onClose={close}>
+            <p className={styles.dialogNote}>
+                A short note to tell patients apart, such as their condition or which hand they train. Only you can see it.
+            </p>
+            <form
+                className={styles.descriptionForm}
+                onSubmit={(event) =>
+                {
+                    event.preventDefault();
+                    void submit();
+                }}
+            >
+                <Field
+                    label="Description"
+                    value={description}
+                    maxLength={MAXIMUM_DESCRIPTION}
+                    placeholder="Left hand, post-stroke"
+                    onChange={event => setDescription(event.target.value)}
+                    autoFocus
+                />
+                <div className={styles.dialogActions}>
+                    <Button type="button" variant="ghost" onClick={close}>Cancel</Button>
+                    <Button type="submit" busy={busy}>Save Description</Button>
+                </div>
+            </form>
+        </Dialog>
+    );
+}
+
 export default function PatientDetail({ id }: { id: string })
 {
     const patient = useQuery(api.Clinician.patient, { patientID: id });
@@ -85,6 +145,7 @@ export default function PatientDetail({ id }: { id: string })
     const [hidden, setHidden] = useState<number[]>([]);
     const [shown, setShown] = useState(HISTORY_STEP);
     const [targetsOpen, setTargetsOpen] = useState(false);
+    const [descriptionOpen, setDescriptionOpen] = useState(false);
     const toast = useToast();
     const redirected = useRef(false);
     const viewPatient = useMutation(api.Clinician.viewPatient);
@@ -152,8 +213,10 @@ export default function PatientDetail({ id }: { id: string })
                 <Avatar name={patient.name} size={72} />
                 <div className={styles.title}>
                     <h1>{patient.name}</h1>
-                    <p>{`${patient.age === null ? "Age Unknown" : `Age ${patient.age}`} · Linked ${fullDate(patient.linkedAt)}`}</p>
+                    <p>{`${patient.age === null ? "Age Unknown" : `Age ${patient.age}`} · ${patient.email} · Linked ${fullDate(patient.linkedAt)}`}</p>
+                    {patient.description && <p className={styles.description}>{patient.description}</p>}
                 </div>
+                <Button variant="ghost" onClick={() => setDescriptionOpen(true)}>{patient.description ? "Edit Description" : "Add Description"}</Button>
                 <Button variant="dark" icon={<Sliders />} onClick={() => setTargetsOpen(true)}>Adjust Targets</Button>
             </motion.header>
             <motion.ul className={styles.stats} variants={RISE}>
@@ -303,6 +366,7 @@ export default function PatientDetail({ id }: { id: string })
                 </div>
             </div>
             <Targets patient={patient} open={targetsOpen} onClose={() => setTargetsOpen(false)} />
+            <Description patient={patient} open={descriptionOpen} onClose={() => setDescriptionOpen(false)} />
         </motion.div>
     );
 }
