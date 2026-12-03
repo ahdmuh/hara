@@ -34,7 +34,7 @@ export default function Start({ connected, version, returning, onStart }: IStart
     return (
         <div className={screen.screen} onClick={onStart}>
             <motion.div className={screen.top} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={LATE}>
-                {import.meta.env.DEV ? <DevelopmentTag /> : <span />}
+                {import.meta.env.DEV && import.meta.env.VITE_BACKEND !== "production" ? <DevelopmentTag /> : <span />}
                 <Status connected={connected} />
             </motion.div>
             <div className={styles.center}>

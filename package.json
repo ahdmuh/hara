@@ -12,6 +12,7 @@
         "check": "bun run lint && bun run typecheck && bun run test",
         "dev": "bun run --filter @hara/console dev",
         "dev:web": "bun run --filter @hara/web dev",
+        "prod": "CONVEX_URL=https://canny-ocelot-968.ca-central-1.convex.cloud VITE_BACKEND=production bun run --filter @hara/console dev",
         "fix": "bun --bun eslint . --fix",
         "lint": "bun --bun eslint .",
         "test": "bun test . ./.github",
