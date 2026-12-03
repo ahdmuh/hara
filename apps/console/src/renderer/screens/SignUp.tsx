@@ -90,10 +90,11 @@ interface ISignUpProps
     onDone: (details: IRegistration) => Promise<string | null>;
     onSendCode: (name: string, email: string) => Promise<string | null>;
     onVerifyCode: (email: string, code: string) => Promise<string | null>;
+    onCheckPassword: (password: string) => Promise<string | null>;
     onBack: () => void;
 }
 
-export default function SignUp({ onDone, onSendCode, onVerifyCode, onBack }: ISignUpProps)
+export default function SignUp({ onDone, onSendCode, onVerifyCode, onCheckPassword, onBack }: ISignUpProps)
 {
     const [index, setIndexState] = useState(0);
     const [travel, setTravel] = useState(1);
@@ -184,11 +185,13 @@ export default function SignUp({ onDone, onSendCode, onVerifyCode, onBack }: ISi
             notify(problem(step.id, value));
             return;
         }
-        if (step.id === "email" || step.id === "verification")
+        if (step.id === "email" || step.id === "verification" || step.id === "password")
         {
             setBusy(true);
             const email = normalizeEmail(values.email);
-            const pending = step.id === "email" ? onSendCode(values.name.trim(), email) : onVerifyCode(email, values.verification);
+            const pending = step.id === "email"
+                ? onSendCode(values.name.trim(), email)
+                : step.id === "verification" ? onVerifyCode(email, values.verification) : onCheckPassword(values.password);
             void pending.then((message) =>
             {
                 setBusy(false);
