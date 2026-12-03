@@ -310,6 +310,12 @@
 {
     font-size: 13px;
     color: var(--steel);
+    overflow-wrap: anywhere;
+}
+
+.identity .description
+{
+    font-style: italic;
 }
 
 .idle

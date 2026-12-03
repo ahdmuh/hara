@@ -1,4 +1,4 @@
-import { generateLinkCode, normalizeLinkCode } from "@hara/accounts";
+import { generateLinkCode, MAXIMUM_DESCRIPTION, normalizeLinkCode } from "@hara/accounts";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type QueryCtx } from "./_generated/server";
@@ -49,6 +49,8 @@ export const patients = query({
             return {
                 id: patient._id,
                 name: user?.name ?? "Unknown",
+                email: user?.email ?? "",
+                description: patient.description ?? "",
                 age: age(patient.birthday),
                 lastSession: patient.summary?.lastSessionAt,
                 sessionCount: patient.summary?.sessionCount ?? 0,
@@ -85,6 +87,8 @@ export const patient = query({
         return {
             id: record._id,
             name: user?.name ?? "Unknown",
+            email: user?.email ?? "",
+            description: record.description ?? "",
             age: age(record.birthday),
             linkedAt: record.linkedAt ?? record._creationTime,
             targets: record.targets ?? DEFAULT_TARGETS,
@@ -118,6 +122,24 @@ export const setTargets = mutation({
         }
         await ctx.db.patch(args.patientID, { targets: args.targets });
         await record(ctx, { actorID: clinician._id, action: "updateTargets", patientID: args.patientID });
+        return null;
+    },
+});
+
+export const setDescription = mutation({
+    args: { patientID: v.id("patients"), description: v.string() },
+    returns: v.null(),
+    handler: async (ctx, args) =>
+    {
+        const clinician = await requireRole(ctx, "clinician");
+        await ownedPatient(ctx, clinician._id, args.patientID);
+        const description = args.description.replace(/\s+/g, " ").trim();
+        if (description.length > MAXIMUM_DESCRIPTION)
+        {
+            throw new ConvexError("INVALID_DESCRIPTION");
+        }
+        await ctx.db.patch(args.patientID, { description: description || undefined });
+        await record(ctx, { actorID: clinician._id, action: "updateDescription", patientID: args.patientID });
         return null;
     },
 });

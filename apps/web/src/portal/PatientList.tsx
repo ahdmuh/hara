@@ -39,7 +39,7 @@ function toRow(patient: IPatient): IRow
 {
     return {
         patient,
-        search: patient.name.toLowerCase(),
+        search: `${patient.name} ${patient.email} ${patient.description}`.toLowerCase(),
         current: {
             rangeOfMotion: patient.trends.rangeOfMotion.at(-1) ?? 0,
             strength: patient.trends.strength.at(-1) ?? 0,
@@ -144,7 +144,7 @@ export default function PatientList()
                     <Search />
                     <input
                         type="search"
-                        placeholder="Search by name"
+                        placeholder="Search by name, email or description"
                         value={query}
                         onChange={(event) =>
                         {
@@ -243,7 +243,8 @@ export default function PatientList()
                                                 <Avatar name={row.patient.name} size={38} />
                                                 <span className={styles.identity}>
                                                     <strong>{row.patient.name}</strong>
-                                                    <span>{row.patient.age === null ? "Age Unknown" : `Age ${row.patient.age}`}</span>
+                                                    <span>{`${row.patient.age === null ? "Age Unknown" : `Age ${row.patient.age}`} · ${row.patient.email}`}</span>
+                                                    {row.patient.description && <span className={styles.description}>{row.patient.description}</span>}
                                                 </span>
                                             </span>
                                         </td>

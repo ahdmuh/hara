@@ -70,6 +70,13 @@
     font-size: 15px;
     font-weight: 550;
     color: var(--steel);
+    overflow-wrap: anywhere;
+}
+
+.title .description
+{
+    font-style: italic;
+    color: var(--ink);
 }
 
 .stats
@@ -468,6 +475,12 @@
 .slider input:focus-visible::-webkit-slider-thumb
 {
     box-shadow: 0 0 0 2px var(--blue), 0 0 0 6px rgb(10 132 255 / 18%);
+}
+
+.descriptionForm
+{
+    display: grid;
+    gap: 20px;
 }
 
 .dialogActions
