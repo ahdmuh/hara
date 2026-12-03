@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { rememberName, storedAccount, useVerifyCodes, useLinkClinician, useProfile, useRegister, useSignIn, useSignOut } from "./Account";
+import { rememberName, storedAccount, useCheckPassword, useVerifyCodes, useLinkClinician, useProfile, useRegister, useSignIn, useSignOut } from "./Account";
 import { bridge } from "./Bridge";
 import DebugView from "./DebugView";
 import type { IDeviceStatus } from "../main/DeviceConnection";
@@ -98,6 +98,7 @@ export default function App()
     const [account, setAccount] = useState(() => storedAccount());
     const [patient, setPatient] = useState<string | null>(() => storedAccount()?.name ?? null);
     const register = useRegister();
+    const checkPassword = useCheckPassword();
     const signIn = useSignIn();
     const verifyCodes = useVerifyCodes();
     const linkClinician = useLinkClinician();
@@ -278,6 +279,7 @@ export default function App()
                         onBack={() => setView({ name: "welcome" })}
                         onSendCode={verifyCodes.sendSignUpCode}
                         onVerifyCode={verifyCodes.verifySignUpCode}
+                        onCheckPassword={checkPassword}
                         onDone={async (details) =>
                         {
                             const result = await register(details);
@@ -321,6 +323,7 @@ export default function App()
             case "home":
                 return (
                     <Home
+                        owner={owner ?? ""}
                         name={profile?.name ?? patient ?? ""}
                         connected={device.connected}
                         initial={lastGame}

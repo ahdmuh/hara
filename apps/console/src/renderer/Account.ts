@@ -68,6 +68,12 @@ export function useVerifyCodes()
     };
 }
 
+export function useCheckPassword(): (password: string) => Promise<string | null>
+{
+    const check = useAction(api.Patients.checkPassword);
+    return useCallback(async (password: string) => await outcome(check({ password })), [check]);
+}
+
 export function storedAccount(): IAccount | null
 {
     try

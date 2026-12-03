@@ -108,6 +108,22 @@ export const removePatient = internalMutation({
     },
 });
 
+export const checkPassword = action({
+    args: { password: v.string() },
+    handler: async (_ctx, { password }): Promise<{ status: "complete" } | { status: "error"; error: "INVALID_PASSWORD" | "BREACHED_PASSWORD" }> =>
+    {
+        if (password.length < PATIENT_MINIMUM_LENGTH || password.length > MAXIMUM_LENGTH)
+        {
+            return { status: "error", error: "INVALID_PASSWORD" };
+        }
+        if (((await timesLeaked(password)) ?? 0) > 0)
+        {
+            return { status: "error", error: "BREACHED_PASSWORD" };
+        }
+        return { status: "complete" };
+    },
+});
+
 export const register = action({
     args: { name: v.string(), email: v.string(), birthday: v.string(), password: v.string(), code: v.optional(v.string()) },
     returns: v.object({ username: v.string() }),

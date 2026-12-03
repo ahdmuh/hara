@@ -37,6 +37,7 @@ const TOUR_KEY = "hara.tour";
 
 interface IHomeProps
 {
+    owner: string;
     name: string;
     connected: boolean;
     initial: number;
@@ -47,7 +48,7 @@ interface IHomeProps
 const STEP_REM = 19.5;
 const INSERT_MILLISECONDS = 950;
 
-export default function Home({ name, connected, initial, onPlay, onOpen }: IHomeProps)
+export default function Home({ owner, name, connected, initial, onPlay, onOpen }: IHomeProps)
 {
     const [zone, setZone] = useState<Zone>("games");
     const [game, setGame] = useState(initial);
@@ -60,13 +61,13 @@ export default function Home({ name, connected, initial, onPlay, onOpen }: IHome
 
     useEffect(() =>
     {
-        if (window.localStorage.getItem(TOUR_KEY))
+        if (window.localStorage.getItem(`${TOUR_KEY}.${owner}`))
         {
             return;
         }
         const timer = window.setTimeout(() => setTouring(true), 1400);
         return () => window.clearTimeout(timer);
-    }, []);
+    }, [owner]);
 
     function activate(id: typeof DOCK[number]["id"]): void
     {
@@ -82,7 +83,7 @@ export default function Home({ name, connected, initial, onPlay, onOpen }: IHome
 
     function finishTour(): void
     {
-        window.localStorage.setItem(TOUR_KEY, "done");
+        window.localStorage.setItem(`${TOUR_KEY}.${owner}`, "done");
         setTouring(false);
     }
 
