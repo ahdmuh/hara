@@ -50,7 +50,6 @@
     font-weight: 700;
     font-size: 15px;
     letter-spacing: 0.04em;
-    transition: background-color 0.5s var(--ease), box-shadow 0.5s var(--ease);
 }
 
 .who
@@ -86,10 +85,4 @@
     {
         grid-template-columns: 1fr;
     }
-}
-
-:global(.mouse) .person:hover .avatar
-{
-    background: var(--blue);
-    box-shadow: 0 8px 20px -8px var(--blue-glow);
 }
