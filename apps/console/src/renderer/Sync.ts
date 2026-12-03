@@ -3,10 +3,15 @@ import { useEffect } from "react";
 import { api } from "../../../../convex/_generated/api";
 import { bridge } from "./Bridge";
 
-const SYNC_MILLISECONDS = 30_000;
 const BATCH = 100;
+const SAVE_EVENT = "hara:save";
 
-export function useSync(owner: string | null, nudge: number): void
+export function requestSync(): void
+{
+    window.dispatchEvent(new Event(SAVE_EVENT));
+}
+
+export function useSync(owner: string | null): void
 {
     const { isAuthenticated } = useConvexAuth();
     const upload = useMutation(api.Sync.upload);
@@ -18,9 +23,15 @@ export function useSync(owner: string | null, nudge: number): void
             return;
         }
         let running = false;
+        let again = false;
         const run = async () =>
         {
-            if (running || !navigator.onLine)
+            if (running)
+            {
+                again = true;
+                return;
+            }
+            if (!navigator.onLine)
             {
                 return;
             }
@@ -28,7 +39,7 @@ export function useSync(owner: string | null, nudge: number): void
             try
             {
                 const pending = await bridge.unsynced(owner);
-                const sessions = pending.sessions.filter(session => session.endedAt !== null).slice(0, BATCH);
+                const sessions = pending.sessions.slice(0, BATCH);
                 const calibrations = pending.calibrations.slice(0, BATCH);
                 const milestones = pending.milestones.slice(0, BATCH);
                 if (!sessions.length && !calibrations.length && !milestones.length)
@@ -40,7 +51,7 @@ export function useSync(owner: string | null, nudge: number): void
                         localID: session.id,
                         game: session.game,
                         startedAt: session.startedAt,
-                        endedAt: session.endedAt ?? session.startedAt,
+                        endedAt: session.endedAt ?? session.updatedAt,
                         score: session.score,
                         fingers: session.fingers,
                     })),
@@ -52,7 +63,8 @@ export function useSync(owner: string | null, nudge: number): void
                     milestones: milestones.map(({ id, ...milestone }) => ({ localID: id, ...milestone })),
                 });
                 await Promise.all([
-                    bridge.markSynced("sessions", accepted.sessions),
+                    bridge.markSessionsSynced(sessions.filter(session => accepted.sessions.includes(session.id))
+                        .map(({ id, updatedAt }) => ({ id, updatedAt }))),
                     bridge.markSynced("calibrations", accepted.calibrations),
                     bridge.markSynced("milestones", accepted.milestones),
                 ]);
@@ -64,16 +76,21 @@ export function useSync(owner: string | null, nudge: number): void
             finally
             {
                 running = false;
+                if (again)
+                {
+                    again = false;
+                    void run();
+                }
             }
         };
         void run();
-        const timer = window.setInterval(() => void run(), SYNC_MILLISECONDS);
-        const online = () => void run();
-        window.addEventListener("online", online);
+        const trigger = () => void run();
+        window.addEventListener("online", trigger);
+        window.addEventListener(SAVE_EVENT, trigger);
         return () =>
         {
-            window.clearInterval(timer);
-            window.removeEventListener("online", online);
+            window.removeEventListener("online", trigger);
+            window.removeEventListener(SAVE_EVENT, trigger);
         };
-    }, [owner, isAuthenticated, upload, nudge]);
+    }, [owner, isAuthenticated, upload]);
 }

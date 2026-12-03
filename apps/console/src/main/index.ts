@@ -8,7 +8,7 @@ import { DeviceConnection } from "./DeviceConnection";
 import { lockDown, nativeMenu } from "./NativeShell";
 import { SerialPortProvider } from "./SerialPortProvider";
 import { localCipher } from "./LocalKey";
-import { SCHEMA_VERSION, SessionStore } from "./SessionStore";
+import { SCHEMA_VERSION, SessionStore, type Game } from "./SessionStore";
 
 const device = new DeviceConnection(new SerialPortProvider(), {
     scanMilliseconds: 1000,
@@ -36,7 +36,7 @@ function openSessions(): void
     database = new DatabaseSync(path);
     database.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL;");
     sessions = new SessionStore(database, cipher);
-    sessions.recoverInterrupted();
+    sessions.closeOpen();
 }
 
 function broadcast(channel: string, payload: unknown): void
@@ -74,6 +74,7 @@ function createWindow(): void
     });
 
     lockDown(mainWindow);
+    mainWindow.on("closed", () => sessions?.closeOpen());
 
     mainWindow.once("ready-to-show", () => mainWindow.show());
 
@@ -105,11 +106,55 @@ ipcMain.handle(CHANNELS.saveCalibration, (_, account: unknown, fingers: HandCali
     FINGERS.forEach(finger => validateCalibration(fingers[finger]));
     return sessions?.saveCalibration(owner(account), fingers) ?? "";
 });
+const GAMES: Game[] = ["rangeOfMotion", "strength", "speed"];
+
+function identifier(value: unknown): string
+{
+    if (typeof value !== "string" || value.length === 0 || value.length > 64)
+    {
+        throw new Error("Invalid session.");
+    }
+    return value;
+}
+
+function result(score: unknown, fingers: unknown): [number, number[]]
+{
+    if (typeof score !== "number" || !Number.isFinite(score) || !Array.isArray(fingers) || !fingers.every(value => typeof value === "number" && Number.isFinite(value)))
+    {
+        throw new Error("Invalid result.");
+    }
+    return [Math.round(score), (fingers as number[]).slice(0, FINGERS.length)];
+}
+
+ipcMain.handle(CHANNELS.startSession, (_, account: unknown, game: unknown) =>
+{
+    if (!GAMES.includes(game as Game))
+    {
+        throw new Error("Invalid game.");
+    }
+    return sessions?.startSession(owner(account), game as Game) ?? "";
+});
+ipcMain.handle(CHANNELS.checkpoint, (_, id: unknown, score: unknown, fingers: unknown) =>
+{
+    sessions?.checkpoint(identifier(id), ...result(score, fingers));
+});
+ipcMain.handle(CHANNELS.finishSession, (_, id: unknown, score: unknown, fingers: unknown) =>
+{
+    sessions?.finishSession(identifier(id), ...result(score, fingers));
+});
+ipcMain.handle(CHANNELS.discardSession, (_, id: unknown) => sessions?.discardSession(identifier(id)));
+ipcMain.handle(CHANNELS.markSessionsSynced, (_, entries: unknown) =>
+{
+    if (Array.isArray(entries) && entries.every(entry => typeof entry?.id === "string" && typeof entry?.updatedAt === "number"))
+    {
+        sessions?.markSessionsSynced(entries as { id: string; updatedAt: number }[]);
+    }
+});
 ipcMain.handle(CHANNELS.latestCalibration, (_, account: unknown) => sessions?.latestCalibration(owner(account)) ?? null);
 ipcMain.handle(CHANNELS.unsynced, (_, account: unknown) => sessions?.unsynced(owner(account)) ?? { sessions: [], calibrations: [], milestones: [] });
 ipcMain.handle(CHANNELS.markSynced, (_, table: unknown, ids: unknown) =>
 {
-    if ((table === "sessions" || table === "calibrations" || table === "milestones") && Array.isArray(ids) && ids.every(id => typeof id === "string"))
+    if ((table === "calibrations" || table === "milestones") && Array.isArray(ids) && ids.every(id => typeof id === "string"))
     {
         sessions?.markSynced(table, ids);
     }
@@ -143,6 +188,7 @@ app.on("window-all-closed", () =>
 app.on("before-quit", () =>
 {
     device.stop();
+    sessions?.closeOpen();
     sessions = null;
     database?.close();
     database = null;

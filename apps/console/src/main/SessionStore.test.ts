@@ -37,13 +37,14 @@ test("gives every session its own id and keeps the final result", () =>
         id: first,
         game: "speed",
         startedAt: 1_000,
+        updatedAt: 61_000,
         endedAt: 61_000,
         score: 1200,
         fingers: [1, 2, 3, 4, 5],
     });
 });
 
-test("recovers a session interrupted mid-play from its last checkpoint after a restart", () =>
+test("ends a session interrupted mid-play at its last checkpoint and drops one never played", () =>
 {
     const store = open();
     const id = store.startSession(OWNER, "rangeOfMotion");
@@ -51,9 +52,12 @@ test("recovers a session interrupted mid-play from its last checkpoint after a r
     store.checkpoint(id, 400, [10, 20, 30, 40, 50]);
     time = 90_000;
 
+    store.startSession(OWNER, "speed");
+
     const restarted = open();
 
-    expect(restarted.recoverInterrupted()).toBe(1);
+    expect(restarted.closeOpen()).toBe(1);
+    expect(restarted.sessions(OWNER)).toHaveLength(1);
     expect(restarted.sessions(OWNER)[0]).toMatchObject({ id, endedAt: 30_000, score: 400, fingers: [10, 20, 30, 40, 50] });
 });
 
@@ -79,7 +83,7 @@ test("offers only finished, unsent records for sync", () =>
     store.finishSession(done, 10, []);
     store.startSession(OWNER, "speed");
     store.recordMilestone(OWNER, "first");
-    store.markSynced("sessions", [done]);
+    store.markSessionsSynced([{ id: done, updatedAt: 1_000 }]);
 
     const pending = store.unsynced(OWNER);
 
@@ -125,4 +129,49 @@ test("starts fresh when it finds an older local database", () =>
 
     expect(store.sessions(OWNER)).toEqual([]);
     expect(store.startSession(OWNER, "speed")).toBeString();
+});
+
+test("offers a session for sync at each checkpoint and again when it ends", () =>
+{
+    const store = open();
+    const id = store.startSession(OWNER, "strength");
+    time = 5_000;
+    store.checkpoint(id, 50, [1, 1, 1, 1, 1]);
+    const first = store.unsynced(OWNER).sessions;
+    store.markSessionsSynced(first.map(({ id, updatedAt }) => ({ id, updatedAt })));
+
+    expect(first).toMatchObject([{ id, updatedAt: 5_000, endedAt: null, score: 50 }]);
+    expect(store.unsynced(OWNER).sessions).toEqual([]);
+
+    time = 9_000;
+    store.finishSession(id, 80, [2, 2, 2, 2, 2]);
+
+    expect(store.unsynced(OWNER).sessions).toMatchObject([{ id, endedAt: 9_000, score: 80 }]);
+});
+
+test("keeps a newer checkpoint pending when an older upload is confirmed", () =>
+{
+    const store = open();
+    const id = store.startSession(OWNER, "speed");
+    time = 2_000;
+    store.checkpoint(id, 10, []);
+    const sent = store.unsynced(OWNER).sessions.map(({ id, updatedAt }) => ({ id, updatedAt }));
+    time = 3_000;
+    store.checkpoint(id, 20, []);
+    store.markSessionsSynced(sent);
+
+    expect(store.unsynced(OWNER).sessions).toMatchObject([{ id, score: 20 }]);
+});
+
+test("discards a session left without progress but keeps one with a checkpoint", () =>
+{
+    const store = open();
+    const empty = store.startSession(OWNER, "speed");
+    const played = store.startSession(OWNER, "speed");
+    time = 4_000;
+    store.checkpoint(played, 30, []);
+    store.discardSession(empty);
+    store.discardSession(played);
+
+    expect(store.sessions(OWNER).map(session => session.id)).toEqual([played]);
 });

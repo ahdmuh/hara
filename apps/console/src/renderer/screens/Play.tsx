@@ -1,5 +1,6 @@
 import { motion } from "motion/react";
 import type { IGame } from "../Games";
+import { useGameSession } from "../GameSession";
 import { useIntent } from "../Intents";
 import GameArt from "../ui/GameArt";
 import Hints from "../ui/Hints";
@@ -9,8 +10,9 @@ import { EASE } from "../ui/Motion";
 import screen from "./Screen.module.css";
 import styles from "./Play.module.css";
 
-export default function Play({ game, onHome }: { game: IGame; onHome: () => void })
+export default function Play({ owner, game, onHome }: { owner: string | null; game: IGame; onHome: () => void })
 {
+    useGameSession(owner, game.id);
     const target = useTarget(game.id);
     useIntent((intent) =>
     {

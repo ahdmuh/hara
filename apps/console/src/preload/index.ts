@@ -15,7 +15,12 @@ const bridge: IBridge = {
     onDeviceMessage: listener => subscribe(CHANNELS.deviceMessage, listener),
     saveCalibration: (owner, fingers) => ipcRenderer.invoke(CHANNELS.saveCalibration, owner, fingers),
     latestCalibration: owner => ipcRenderer.invoke(CHANNELS.latestCalibration, owner),
+    startSession: (owner, game) => ipcRenderer.invoke(CHANNELS.startSession, owner, game),
+    checkpoint: (id, score, fingers) => ipcRenderer.invoke(CHANNELS.checkpoint, id, score, fingers),
+    finishSession: (id, score, fingers) => ipcRenderer.invoke(CHANNELS.finishSession, id, score, fingers),
+    discardSession: id => ipcRenderer.invoke(CHANNELS.discardSession, id),
     unsynced: owner => ipcRenderer.invoke(CHANNELS.unsynced, owner),
+    markSessionsSynced: sessions => ipcRenderer.invoke(CHANNELS.markSessionsSynced, sessions),
     markSynced: (table, ids) => ipcRenderer.invoke(CHANNELS.markSynced, table, ids),
 };
 

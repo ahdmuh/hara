@@ -45,6 +45,7 @@ export const upload = mutation({
         }
         const accepted = { sessions: [] as string[], calibrations: [] as string[], milestones: [] as string[] };
         let added = 0;
+        let updated = 0;
         let latest = 0;
         for (const entry of args.sessions)
         {
@@ -58,6 +59,11 @@ export const upload = mutation({
                 await ctx.db.insert("sessions", { patientID: patient._id, ...entry, fingers: entry.fingers.slice(0, 5) });
                 added++;
                 latest = Math.max(latest, entry.startedAt);
+            }
+            else if (entry.endedAt > existing.endedAt)
+            {
+                await ctx.db.patch(existing._id, { endedAt: entry.endedAt, score: entry.score, fingers: entry.fingers.slice(0, 5) });
+                updated++;
             }
             accepted.sessions.push(entry.localID);
         }
@@ -84,7 +90,7 @@ export const upload = mutation({
             }
             accepted.milestones.push(milestone.localID);
         }
-        if (added > 0)
+        if (added > 0 || updated > 0)
         {
             await summarize(ctx, patient, added, latest);
         }
