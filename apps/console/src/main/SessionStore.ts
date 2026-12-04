@@ -25,9 +25,16 @@ export interface ISession
     id: string;
     game: Game;
     startedAt: number;
+    updatedAt: number;
     endedAt: number | null;
     score: number;
     fingers: number[];
+}
+
+export interface ISyncedSession
+{
+    id: string;
+    updatedAt: number;
 }
 
 export interface ICalibrationRecord
@@ -57,6 +64,7 @@ interface ISessionRow
     id: string;
     game: Game;
     startedAt: number;
+    updatedAt: number;
     endedAt: number | null;
     score: number;
     fingers: string;
@@ -103,6 +111,7 @@ function toSession(row: ISessionRow, cipher: ICipher): ISession
         id: row.id,
         game: row.game,
         startedAt: row.startedAt,
+        updatedAt: row.updatedAt,
         endedAt: row.endedAt,
         score: row.score,
         fingers: JSON.parse(cipher.open(row.fingers)) as number[],
@@ -153,8 +162,14 @@ export class SessionStore
             .run(score, this.cipher.seal(JSON.stringify(fingers)), time, time, id);
     }
 
-    recoverInterrupted(): number
+    discardSession(id: string): void
     {
+        this.database.prepare("DELETE FROM sessions WHERE id = ? AND endedAt IS NULL AND updatedAt = startedAt").run(id);
+    }
+
+    closeOpen(): number
+    {
+        this.database.prepare("DELETE FROM sessions WHERE endedAt IS NULL AND updatedAt = startedAt").run();
         const open = this.database.prepare("SELECT id FROM sessions WHERE endedAt IS NULL").all();
         this.database.prepare("UPDATE sessions SET endedAt = updatedAt WHERE endedAt IS NULL").run();
         return open.length;
@@ -191,7 +206,7 @@ export class SessionStore
     sessions(owner: string): ISession[]
     {
         const rows = this.database
-            .prepare("SELECT id, game, startedAt, endedAt, score, fingers FROM sessions WHERE owner = ? ORDER BY startedAt DESC")
+            .prepare("SELECT id, game, startedAt, updatedAt, endedAt, score, fingers FROM sessions WHERE owner = ? ORDER BY startedAt DESC")
             .all(this.cipher.tag(owner)) as ISessionRow[];
         return rows.map(row => toSession(row, this.cipher));
     }
@@ -199,7 +214,7 @@ export class SessionStore
     unsynced(owner: string): IUnsynced
     {
         const sessions = this.database
-            .prepare("SELECT id, game, startedAt, endedAt, score, fingers FROM sessions WHERE owner = ? AND syncedAt IS NULL AND endedAt IS NOT NULL")
+            .prepare("SELECT id, game, startedAt, updatedAt, endedAt, score, fingers FROM sessions WHERE owner = ? AND (syncedAt IS NULL OR syncedAt < updatedAt) AND (endedAt IS NOT NULL OR updatedAt > startedAt)")
             .all(this.cipher.tag(owner)) as ISessionRow[];
         const calibrations = this.database.prepare("SELECT id, takenAt, fingers FROM calibrations WHERE owner = ? AND syncedAt IS NULL").all(this.cipher.tag(owner)) as {
             id: string;
@@ -223,7 +238,13 @@ export class SessionStore
         };
     }
 
-    markSynced(table: "sessions" | "calibrations" | "milestones", ids: string[]): void
+    markSessionsSynced(sessions: ISyncedSession[]): void
+    {
+        const statement = this.database.prepare("UPDATE sessions SET syncedAt = updatedAt WHERE id = ? AND updatedAt = ?");
+        sessions.forEach(session => statement.run(session.id, session.updatedAt));
+    }
+
+    markSynced(table: "calibrations" | "milestones", ids: string[]): void
     {
         const statement = this.database.prepare(`UPDATE ${table} SET syncedAt = ? WHERE id = ?`);
         const time = this.now();

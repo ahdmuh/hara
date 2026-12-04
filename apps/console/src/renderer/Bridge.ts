@@ -7,7 +7,12 @@ const OFFLINE: IBridge = {
     onDeviceMessage: () => () => undefined,
     saveCalibration: async () => "",
     latestCalibration: async () => null,
+    startSession: async () => "",
+    checkpoint: async () => undefined,
+    finishSession: async () => undefined,
+    discardSession: async () => undefined,
     unsynced: async () => ({ sessions: [], calibrations: [], milestones: [] }),
+    markSessionsSynced: async () => undefined,
     markSynced: async () => undefined,
 };
 
