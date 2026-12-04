@@ -6,7 +6,7 @@ mock.module("@convex-dev/auth/server", () => ({
 }));
 
 const { convexTest } = await import("convex-test");
-const { api } = await import("../../convex/_generated/api.js");
+const { api, internal } = await import("../../convex/_generated/api.js");
 const { default: schema } = await import("../../convex/schema");
 
 const modules = {
@@ -117,6 +117,23 @@ describe("access log", () =>
     });
 });
 
+describe("clinician access log", () =>
+{
+    test("a clinician sees entries about their own patients and their own actions only", async () =>
+    {
+        const clinician = await user("clinician");
+        const other = await user("clinician");
+        const mine = await patientOf(clinician);
+        const theirs = await patientOf(other);
+        await as(clinician).mutation(api.Clinician.viewPatient, { patientID: mine });
+        await as(other).mutation(api.Clinician.viewPatient, { patientID: theirs });
+        await as(clinician).mutation(api.Clinician.createPin, {});
+
+        expect((await as(clinician).query(api.Clinician.accessLog, {}))?.map(entry => entry.action).sort()).toEqual(["createCode", "viewPatient"]);
+        expect((await as(other).query(api.Clinician.accessLog, {}))?.map(entry => entry.action)).toEqual(["viewPatient"]);
+    });
+});
+
 describe("link pins", () =>
 {
     test("a clinician cannot revoke another clinician's pin", async () =>
@@ -142,29 +159,23 @@ describe("admin data", () =>
         expect(await as(clinician).query(api.Admin.clinicians, {})).toBeNull();
     });
 
-    test("only an admin can list patients and read the access log", async () =>
+    test("admins cannot reach patient data or the access log", async () =>
     {
         const admin = await user("maintainer");
         const clinician = await user("clinician");
         await patientOf(clinician);
-        await as(clinician).mutation(api.Clinician.viewPatient, { patientID: await patientOf(clinician) });
 
-        expect(await as(admin).query(api.Admin.patients, {})).toHaveLength(2);
-        expect((await as(admin).query(api.Admin.accessLog, {}))?.map(entry => [entry.action, entry.actor, entry.patient])).toEqual([["viewPatient", "clinician", "Patient"]]);
-        expect(await as(clinician).query(api.Admin.patients, {})).toBeNull();
-        expect(await as(clinician).query(api.Admin.accessLog, {})).toBeNull();
+        expect(await as(admin).query(api.Clinician.patients, {})).toBeNull();
+        expect(await as(admin).query(api.Clinician.accessLog, {})).toBeNull();
     });
 
-    test("deleting a patient needs their exact name and an admin", async () =>
+    test("patient deletion is a maintenance command that only removes patients", async () =>
     {
-        const admin = await user("maintainer");
         const clinician = await user("clinician");
-        const patientID = await patientOf(clinician);
-        const userID = await world.run(async context => (await context.db.get(patientID as never) as { userID: string }).userID);
+        const email = await world.run(async context => (await context.db.get(clinician as never) as { email: string }).email);
 
-        expect(await as(clinician).mutation(api.Admin.deletePatient, { userID: userID as never, confirmation: "Patient" })).toEqual({ status: "error", error: "FORBIDDEN" });
-        expect(await as(admin).mutation(api.Admin.deletePatient, { userID: userID as never, confirmation: "Someone Else" })).toEqual({ status: "error", error: "MISMATCH" });
-        expect(await world.run(async context => await context.db.get(patientID as never))).not.toBeNull();
-        expect(await as(admin).query(api.Admin.accessLog, {})).toEqual([]);
+        expect(await world.mutation(internal.Patients.deleteByEmail, { email })).toBe(false);
+        expect(await world.mutation(internal.Patients.deleteByEmail, { email: "nobody@example.com" })).toBe(false);
+        expect(await world.run(async context => await context.db.get(clinician as never))).not.toBeNull();
     });
 });

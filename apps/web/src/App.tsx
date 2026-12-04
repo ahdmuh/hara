@@ -23,7 +23,7 @@ function screenFor(path: string): Screen
     {
         return "admin";
     }
-    if (path === "/patients" || path.startsWith("/patients/"))
+    if (path === "/patients" || path === "/access-log" || path.startsWith("/patients/"))
     {
         return "portal";
     }

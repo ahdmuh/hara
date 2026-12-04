@@ -3,7 +3,6 @@ import { useAction, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { AnimatePresence, motion } from "motion/react";
 import { useDeferredValue, useMemo, useState, type FormEvent } from "react";
-import { SPRING } from "../ui/Motion";
 import { api } from "../../../../convex/_generated/api";
 import Avatar from "../ui/Avatar";
 import Button from "../ui/Button";
@@ -13,9 +12,7 @@ import { Mail, Search, Send, User, UserPlus } from "../ui/Icons";
 import AutoHeight from "../ui/AutoHeight";
 import { EASE, LIST_LAYOUT, LIST_ROW } from "../ui/Motion";
 import { useToast } from "../ui/Toast";
-import AccessLog from "./AccessLog";
 import styles from "./Admin.module.css";
-import AdminPatients from "./AdminPatients";
 import { fullDate, relative } from "./Format";
 import Shell from "./Shell";
 
@@ -275,45 +272,19 @@ function Clinicians({ inviting, setInviting }: { inviting: boolean; setInviting:
     );
 }
 
-const TABS = [
-    { id: "clinicians", label: "Clinicians" },
-    { id: "patients", label: "Patients" },
-    { id: "log", label: "Access Log" },
-] as const;
-
-type Tab = typeof TABS[number]["id"];
-
 export default function Admin()
 {
-    const [tab, setTab] = useState<Tab>("clinicians");
     const [inviting, setInviting] = useState(false);
     return (
         <Shell
             role="maintainer"
             home="/admin"
             page="/admin"
-            action={tab === "clinicians" ? { label: "Add Clinician", icon: <UserPlus />, onClick: () => setInviting(true) } : undefined}
+            action={{ label: "Add Clinician", icon: <UserPlus />, onClick: () => setInviting(true) }}
         >
             {() => (
                 <div className={styles.admin}>
-                    <div className={styles.tabs} role="tablist" aria-label="Admin Sections">
-                        {TABS.map(entry => (
-                            <button
-                                key={entry.id}
-                                type="button"
-                                role="tab"
-                                aria-selected={tab === entry.id}
-                                className={`${styles.tab} ${tab === entry.id ? styles.selected : ""}`}
-                                onClick={() => setTab(entry.id)}
-                            >
-                                {tab === entry.id && <motion.span layoutId="adminTab" className={styles.pill} transition={SPRING} />}
-                                <span>{entry.label}</span>
-                            </button>
-                        ))}
-                    </div>
-                    {tab === "clinicians" && <Clinicians inviting={inviting} setInviting={setInviting} />}
-                    {tab === "patients" && <AdminPatients />}
-                    {tab === "log" && <AccessLog />}
+                    <Clinicians inviting={inviting} setInviting={setInviting} />
                 </div>
             )}
         </Shell>

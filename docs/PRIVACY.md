@@ -19,15 +19,15 @@ A daily job (`convex/crons.ts`) deletes expired records.
 
 ## Deleting a Patient
 
-An admin opens Patients in the admin portal, chooses Delete Patient and types the patient's name to confirm. This deletes the account, its sign-in details, and every session, calibration and milestone, and clears the link code that pointed to it. The deletion is itself logged. Access log entries stay, since they hold only IDs.
+Admins never see patient data, so a patient who asks to be deleted is removed by a maintainer with `bunx convex run --prod Patients:deleteByEmail '{"email": "…"}'`. This deletes the account, its sign-in details, and every session, calibration and milestone, and clears the link code that pointed to it. Access log entries stay, since they hold only IDs.
 
 The patient's computer keeps its own copy in `hara.sqlite` in the console's app data folder until the console is uninstalled or that file is deleted. Signing out does not remove it. Finger readings in that file are encrypted with AES-256-GCM and the owner's email is stored only as a keyed hash. The key sits in `hara.key`, protected by the operating system's keychain, so copying the database alone reveals neither.
 
 ## Reading the Access Log
 
-Admins read the latest 200 entries under Access Log in the admin portal, or every entry with `bunx convex data accessLogs --prod`.
+Each clinician reads the latest 200 entries about their own patients and their own link codes under Access Log in the portal. Admins have no access log view; a maintainer can read every entry with `bunx convex data accessLogs --prod`.
 
-Each entry records the staff member, the action (`viewPatient`, `updateTargets`, `createCode`, `revokeCode`, `addClinician`, `resetClinician`, `deletePatient`), the patient or staff member affected, and the time.
+Each entry records the staff member, the action (`viewPatient`, `updateTargets`, `updateDescription`, `createCode`, `revokeCode`, `addClinician`, `resetClinician`, and `deletePatient` for older entries), the patient or staff member affected, and the time.
 
 ## End of Study
 
