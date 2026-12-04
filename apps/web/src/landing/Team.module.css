@@ -37,19 +37,13 @@
 .avatar
 {
     flex: none;
-    display: grid;
-    place-items: center;
-    width: 52px;
-    height: 52px;
-    border-radius: 16px;
-    background: var(--ink);
-    color: var(--white);
-    font-family: var(--sans);
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: var(--line-strong);
     user-select: none;
     -webkit-user-select: none;
-    font-weight: 700;
-    font-size: 15px;
-    letter-spacing: 0.04em;
 }
 
 .who
