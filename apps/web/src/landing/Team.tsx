@@ -1,19 +1,20 @@
+import ali from "../assets/team/Ali.webp";
+import jaden from "../assets/team/Jaden.webp";
+import matthew from "../assets/team/Matthew.webp";
+import muhammad from "../assets/team/Muhammad.webp";
+import rohan from "../assets/team/Rohan.webp";
+import wilson from "../assets/team/Wilson.webp";
 import Reveal, { RevealItem } from "../ui/Reveal";
 import styles from "./Team.module.css";
 
 const PEOPLE = [
-    { name: "Muhammad Ahmed", role: "Project Manager" },
-    { name: "Matthew Roxas", role: "Software Lead" },
-    { name: "Wilson Zheng", role: "Data and Integration Lead" },
-    { name: "Jaden Destine", role: "Mechanical Lead" },
-    { name: "Rohan Jackson", role: "Electronics and Mechanical System Integration Lead" },
-    { name: "Ali Zaidi", role: "Controls Systems Integration Lead" },
+    { name: "Muhammad Ahmed", photo: muhammad, role: "Project Manager" },
+    { name: "Matthew Roxas", photo: matthew, role: "Software Lead" },
+    { name: "Wilson Zheng", photo: wilson, role: "Data and Integration Lead" },
+    { name: "Jaden Destine", photo: jaden, role: "Mechanical Lead" },
+    { name: "Rohan Jackson", photo: rohan, role: "Electronics and Mechanical System Integration Lead" },
+    { name: "Ali Zaidi", photo: ali, role: "Controls Systems Integration Lead" },
 ];
-
-function initials(name: string): string
-{
-    return name.split(" ").map(part => part[0]).join("").slice(0, 2);
-}
 
 export default function Team()
 {
@@ -25,7 +26,7 @@ export default function Team()
             <Reveal as="ul" className={styles.people} group>
                 {PEOPLE.map(person => (
                     <RevealItem as="li" key={person.name} className={styles.person}>
-                        <span className={styles.avatar} aria-hidden="true">{initials(person.name)}</span>
+                        <img className={styles.avatar} src={person.photo} alt="" width={64} height={64} loading="lazy" decoding="async" />
                         <span className={styles.who}>
                             <strong>{person.name}</strong>
                             <span>{person.role}</span>
