@@ -175,7 +175,7 @@ function Clinicians({ inviting, setInviting }: { inviting: boolean; setInviting:
                                     transition={LIST_LAYOUT}
                                 >
                                     <span className={styles.person}>
-                                        <Avatar name={clinician.name} size={40} />
+                                        <Avatar kind="clinician" size={40} />
                                         <span>
                                             <strong>{clinician.name}</strong>
                                             <small>{clinician.email}</small>

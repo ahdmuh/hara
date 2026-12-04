@@ -73,6 +73,28 @@
     overflow-wrap: anywhere;
 }
 
+.facts
+{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 2px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.facts li
+{
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: var(--white);
+    box-shadow: 0 0 0 1px var(--line) inset;
+    font-size: 14px;
+    font-weight: 550;
+    color: var(--steel);
+    overflow-wrap: anywhere;
+}
+
 .title .description
 {
     font-style: italic;

@@ -240,10 +240,9 @@ export default function PatientList()
                                     >
                                         <td>
                                             <span className={styles.patient}>
-                                                <Avatar name={row.patient.name} size={38} />
+                                                <Avatar kind="patient" size={38} />
                                                 <span className={styles.identity}>
                                                     <strong>{row.patient.name}</strong>
-                                                    <span>{`${row.patient.age === null ? "Age Unknown" : `Age ${row.patient.age}`} · ${row.patient.email}`}</span>
                                                     {row.patient.description && <span className={styles.description}>{row.patient.description}</span>}
                                                 </span>
                                             </span>
