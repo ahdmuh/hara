@@ -1,35 +1,24 @@
 import styles from "./Avatar.module.css";
+import { Briefcase, User } from "./Icons";
 
-const COLORS = ["#0a84ff", "#1f9d55", "#e07a1f", "#c2410c", "#7c3aed", "#0f766e", "#be185d", "#4b5563", "#2563eb", "#a16207"];
-
-function initialsOf(name: string): string
-{
-    return name.replace(/^Dr\.?\s+/, "").split(/\s+/).map(part => part[0] ?? "").join("").slice(0, 2).toUpperCase();
-}
-
-function colorFor(initials: string): string
-{
-    const hash = [...initials].reduce((total, character) => (total * 31 + character.charCodeAt(0)) >>> 0, 7);
-    return COLORS[hash % COLORS.length] ?? COLORS[0] ?? "#0a84ff";
-}
+const KINDS = {
+    patient: { Icon: User, color: "#0a84ff" },
+    clinician: { Icon: Briefcase, color: "#0f766e" },
+} as const;
 
 interface IAvatarProps
 {
-    name: string;
+    kind: keyof typeof KINDS;
     size?: number;
     className?: string;
 }
 
-export default function Avatar({ name, size = 36, className }: IAvatarProps)
+export default function Avatar({ kind, size = 36, className }: IAvatarProps)
 {
-    const initials = initialsOf(name);
+    const { Icon, color } = KINDS[kind];
     return (
-        <span
-            className={`${styles.avatar} ${className ?? ""}`}
-            style={{ width: size, height: size, fontSize: size * 0.36, background: colorFor(initials) }}
-            aria-hidden="true"
-        >
-            {initials}
+        <span className={`${styles.avatar} ${className ?? ""}`} style={{ width: size, height: size, background: color }} aria-hidden="true">
+            <Icon width={Math.round(size * 0.55)} height={Math.round(size * 0.55)} />
         </span>
     );
 }

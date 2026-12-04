@@ -210,10 +210,14 @@ export default function PatientDetail({ id }: { id: string })
                 </Link>
             </motion.div>
             <motion.header className={styles.head} variants={RISE}>
-                <Avatar name={patient.name} size={72} />
+                <Avatar kind="patient" size={72} />
                 <div className={styles.title}>
                     <h1>{patient.name}</h1>
-                    <p>{`${patient.age === null ? "Age Unknown" : `Age ${patient.age}`} · ${patient.email} · Linked ${fullDate(patient.linkedAt)}`}</p>
+                    <ul className={styles.facts}>
+                        <li>{patient.age === null ? "Age Unknown" : `Age ${patient.age}`}</li>
+                        <li>{patient.email}</li>
+                        <li>{`Linked ${fullDate(patient.linkedAt)}`}</li>
+                    </ul>
                     {patient.description && <p className={styles.description}>{patient.description}</p>}
                 </div>
                 <Button variant="ghost" onClick={() => setDescriptionOpen(true)}>{patient.description ? "Edit Description" : "Add Description"}</Button>

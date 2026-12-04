@@ -1,6 +1,7 @@
 export { ArrowDown } from "pixelarticons/react/ArrowDown.js";
 export { ArrowLeft } from "pixelarticons/react/ArrowLeft.js";
 export { ArrowRight } from "pixelarticons/react/ArrowRight.js";
+export { Briefcase } from "pixelarticons/react/Briefcase.js";
 export { Calendar } from "pixelarticons/react/Calendar.js";
 export { Check } from "pixelarticons/react/Check.js";
 export { ChevronDown } from "pixelarticons/react/ChevronDown.js";
