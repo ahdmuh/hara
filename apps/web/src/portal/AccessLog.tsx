@@ -29,7 +29,7 @@ const NONE_SHOWN = { opacity: 1, transition: { duration: 0.24, ease: EASE } };
 
 export default function AccessLog()
 {
-    const data = useQuery(api.Admin.accessLog);
+    const data = useQuery(api.Clinician.accessLog);
     const entries = useMemo(() => (data ?? []).map(entry => ({
         ...entry,
         actor: entry.actor ?? DELETED,
@@ -101,7 +101,7 @@ export default function AccessLog()
             {data !== undefined && entries.length === 0 && (
                 <motion.div className={styles.empty} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={EMPTY_TRANSITION}>
                     <strong>Nothing Logged Yet</strong>
-                    <p>Each time someone views or changes patient data, or manages an account, it appears here.</p>
+                    <p>Each time someone views or changes one of your patients’ records, or you create or revoke a link code, it appears here.</p>
                 </motion.div>
             )}
             {entries.length > 0 && <p className={styles.footnote}>Showing the latest 200 entries.</p>}

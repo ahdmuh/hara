@@ -5,7 +5,7 @@ export type Correction = { kind: "stay" } | { kind: "replace"; path: string } | 
 
 export function isPortalPath(path: string): boolean
 {
-    return path === "/login" || path === "/admin" || path === "/patients" || /^\/patients\/[A-Za-z0-9]+$/.test(path);
+    return path === "/login" || path === "/admin" || path === "/patients" || path === "/access-log" || /^\/patients\/[A-Za-z0-9]+$/.test(path);
 }
 
 export function correctPath(path: string, host: string): Correction

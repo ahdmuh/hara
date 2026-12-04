@@ -2,13 +2,11 @@ import { isEmail, normalizeEmail } from "@hara/accounts";
 import { invitation, passwordReset } from "@hara/email";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import type { Doc, Id } from "./_generated/dataModel";
-import { action, internalQuery, mutation, query, type ActionCtx, type QueryCtx } from "./_generated/server";
+import type { Doc } from "./_generated/dataModel";
+import { action, internalQuery, query, type ActionCtx } from "./_generated/server";
 import { userWithRole } from "./Access";
 import { issueTemporaryPassword } from "./Accounts";
-import { record } from "./Audit";
 import { sendEmail } from "./Mail";
-import { deletePatientData } from "./Patients";
 
 export const clinicians = query({
     args: {},
@@ -90,96 +88,5 @@ export const resetClinician = action({
             : passwordReset(clinician.name, clinician.email, password);
         const sent = await sendEmail(clinician.email, email);
         return sent ? { status: "complete" as const } : { status: "error" as const, error: "EMAIL_FAILED" as const };
-    },
-});
-
-const LOG_LIMIT = 200;
-
-export const patients = query({
-    args: {},
-    handler: async (ctx) =>
-    {
-        if (!(await userWithRole(ctx, "maintainer")))
-        {
-            return null;
-        }
-        const rows = await ctx.db.query("patients").collect();
-        const list = await Promise.all(rows.map(async (patient) =>
-        {
-            const user = await ctx.db.get(patient.userID);
-            const clinician = patient.clinicianID ? await ctx.db.get(patient.clinicianID) : null;
-            return {
-                id: patient.userID,
-                name: user?.name ?? "",
-                email: user?.email ?? "",
-                clinician: clinician?.name ?? null,
-                sessionCount: patient.summary?.sessionCount ?? 0,
-                joinedAt: patient._creationTime,
-                lastSessionAt: patient.summary?.lastSessionAt,
-            };
-        }));
-        return list.sort((first, second) => second.joinedAt - first.joinedAt);
-    },
-});
-
-export const deletePatient = mutation({
-    args: { userID: v.id("users"), confirmation: v.string() },
-    handler: async (ctx, { userID, confirmation }) =>
-    {
-        const admin = await userWithRole(ctx, "maintainer");
-        if (!admin)
-        {
-            return { status: "error" as const, error: "FORBIDDEN" as const };
-        }
-        const user = await ctx.db.get(userID);
-        if (!user || user.role !== "patient")
-        {
-            return { status: "error" as const, error: "NOT_FOUND" as const };
-        }
-        if (confirmation.trim().toLowerCase() !== user.name.trim().toLowerCase())
-        {
-            return { status: "error" as const, error: "MISMATCH" as const };
-        }
-        await record(ctx, { actorID: admin._id, action: "deletePatient", subjectID: userID });
-        await deletePatientData(ctx, userID);
-        return { status: "complete" as const };
-    },
-});
-
-async function nameOf(ctx: QueryCtx, cache: Map<string, string | null>, userID: Id<"users"> | undefined): Promise<string | null>
-{
-    if (!userID)
-    {
-        return null;
-    }
-    if (!cache.has(userID))
-    {
-        cache.set(userID, (await ctx.db.get(userID))?.name ?? null);
-    }
-    return cache.get(userID) ?? null;
-}
-
-export const accessLog = query({
-    args: {},
-    handler: async (ctx) =>
-    {
-        if (!(await userWithRole(ctx, "maintainer")))
-        {
-            return null;
-        }
-        const entries = await ctx.db.query("accessLogs").withIndex("by_at").order("desc").take(LOG_LIMIT);
-        const names = new Map<string, string | null>();
-        return await Promise.all(entries.map(async (entry) =>
-        {
-            const patient = entry.patientID ? await ctx.db.get(entry.patientID) : null;
-            return {
-                id: entry._id,
-                at: entry.at,
-                action: entry.action,
-                actor: await nameOf(ctx, names, entry.actorID),
-                patient: entry.patientID ? await nameOf(ctx, names, patient?.userID) : undefined,
-                subject: entry.subjectID ? await nameOf(ctx, names, entry.subjectID) : undefined,
-            };
-        }));
     },
 });

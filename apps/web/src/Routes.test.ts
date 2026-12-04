@@ -9,6 +9,7 @@ describe("correctPath", () =>
         expect(correctPath("/", "portal.projecthara.ca")).toEqual({ kind: "replace", path: "/login" });
         expect(correctPath("/patients/../admin", "portal.projecthara.ca")).toEqual({ kind: "replace", path: "/login" });
         expect(correctPath("/patients/k57abc", "portal.projecthara.ca")).toEqual({ kind: "stay" });
+        expect(correctPath("/access-log", "portal.projecthara.ca")).toEqual({ kind: "stay" });
     });
 
     test("sends unknown site paths home and portal paths to the portal", () =>

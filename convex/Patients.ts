@@ -98,6 +98,21 @@ export async function deletePatientData(ctx: MutationCtx, userID: Id<"users">): 
     await ctx.db.delete(userID);
 }
 
+export const deleteByEmail = internalMutation({
+    args: { email: v.string() },
+    returns: v.boolean(),
+    handler: async (ctx, { email }) =>
+    {
+        const user = await ctx.db.query("users").withIndex("by_email", query => query.eq("email", normalizeEmail(email))).unique();
+        if (!user || user.role !== "patient")
+        {
+            return false;
+        }
+        await deletePatientData(ctx, user._id);
+        return true;
+    },
+});
+
 export const removePatient = internalMutation({
     args: { userID: v.id("users") },
     returns: v.null(),

@@ -221,3 +221,49 @@ export const revokePin = mutation({
         return null;
     },
 });
+
+const LOG_LIMIT = 200;
+
+export const accessLog = query({
+    args: {},
+    handler: async (ctx) =>
+    {
+        const clinician = await userWithRole(ctx, "clinician");
+        if (!clinician)
+        {
+            return null;
+        }
+        const linked = await ctx.db.query("patients").withIndex("by_clinicianID", query => query.eq("clinicianID", clinician._id)).collect();
+        const batches = await Promise.all([
+            ctx.db.query("accessLogs").withIndex("by_actorID_at", query => query.eq("actorID", clinician._id)).order("desc").take(LOG_LIMIT),
+            ...linked.map(patient => ctx.db.query("accessLogs").withIndex("by_patientID_at", query => query.eq("patientID", patient._id)).order("desc").take(LOG_LIMIT)),
+        ]);
+        const unique = new Map(batches.flat().map(entry => [entry._id, entry]));
+        const entries = [...unique.values()].sort((first, second) => second.at - first.at).slice(0, LOG_LIMIT);
+        const names = new Map<Id<"users">, string | null>();
+        const nameOf = async (userID: Id<"users"> | undefined) =>
+        {
+            if (!userID)
+            {
+                return null;
+            }
+            if (!names.has(userID))
+            {
+                names.set(userID, (await ctx.db.get(userID))?.name ?? null);
+            }
+            return names.get(userID) ?? null;
+        };
+        return await Promise.all(entries.map(async (entry) =>
+        {
+            const patient = entry.patientID ? await ctx.db.get(entry.patientID) : null;
+            return {
+                id: entry._id,
+                at: entry.at,
+                action: entry.action,
+                actor: await nameOf(entry.actorID),
+                patient: entry.patientID ? await nameOf(patient?.userID) : undefined,
+                subject: entry.subjectID ? await nameOf(entry.subjectID) : undefined,
+            };
+        }));
+    },
+});
